@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.33.2 — 2026-11-27
+- Versión de prueba de la actualización desde GitHub (Ajustes → Actualizar Arcadia → Buscar
+  actualización en GitHub). Sin otros cambios.
+
 ## 1.33.1 — 2026-11-27
 - Consolas donde la palanca izquierda hace de cruceta (arcade, MAME, NES, SNES…): la palanca cuenta a
   partir del 30 % de su recorrido (antes 50 %, el de RetroArch). Se sentía con retraso frente a la
