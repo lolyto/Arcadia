@@ -1,0 +1,31 @@
+#!/bin/bash
+# Instala o actualiza el emulador de Nintendo Switch (Ryubing, continuación de Ryujinx) en /opt/ryujinx.
+# Ejecutar como root:  arcadia-switch [versión]     (por defecto, la última publicada)
+# Experimental: necesita un procesador potente; en equipos modestos irá muy lento.
+set -eu
+# usuario de Arcadia: el del inicio automático en tty1
+AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+API="https://git.ryujinx.app/api/v1/repos/ryubing/ryujinx/releases/latest"
+VER="${1:-$(wget -qO- "$API" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')}"
+URL="https://git.ryujinx.app/projects/Ryubing/releases/download/$VER/ryujinx-$VER-linux_x64.tar.gz"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+echo "Descargando Ryubing $VER"
+wget -q --timeout=90 --tries=3 "$URL" -O "$tmp/r.tgz"
+tar xzf "$tmp/r.tgz" -C "$tmp"
+[ -x "$tmp/publish/Ryujinx" ] || { echo "El paquete no tiene el formato esperado"; exit 1; }
+rm -rf /opt/ryujinx.nuevo
+mv "$tmp/publish" /opt/ryujinx.nuevo
+rm -rf /opt/ryujinx
+mv /opt/ryujinx.nuevo /opt/ryujinx
+echo "$VER" > /opt/ryujinx/VERSION_ARCADIA
+HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+sudo -u "$USUARIO" mkdir -p "$HOME_U/roms/switch/media" "$HOME_U/bios/switch"
+# primera ejecución sin pantalla: Ryujinx crea su Config.json y termina
+if [ ! -f "$HOME_U/.config/Ryujinx/Config.json" ]; then
+    sudo -u "$USUARIO" env -u DISPLAY HOME="$HOME_U" timeout 40 /opt/ryujinx/Ryujinx >/dev/null 2>&1 || true
+fi
+sudo -u "$USUARIO" env HOME="$HOME_U" PYTHONPATH=/opt/arcadia python3 -c \
+    'from arcadia import switch; print("configuración:", "ok" if switch.configurar() else "pendiente")'
+echo "Ryubing $VER instalado en /opt/ryujinx"

@@ -1,0 +1,35 @@
+#!/bin/bash
+# Vuelve a la versión anterior de Arcadia (/opt/arcadia.anterior) y reinicia. Como root.
+# Lo lanza arcadia-revertir.path cuando arcadia-sesion crea ~/.cache/arcadia/actualizacion/revertir
+# (la interfaz recién actualizada se cerró 3 veces seguidas al arrancar).
+# Registro en /var/log/arcadia-revertir.log
+set -u
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+USUARIO="${AUTO:-${ARCADIA_USUARIO:-player1}}"
+HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+DIR="$HOME_U/.cache/arcadia/actualizacion"
+ANT=/opt/arcadia.anterior
+TRABAJO=/var/lib/arcadia/revertir
+exec >> /var/log/arcadia-revertir.log 2>&1
+echo "== $(date) volver a la versión anterior"
+rm -f "$DIR/revertir" "$DIR/prueba" "$DIR/prueba.fallos"
+version() { PYTHONPATH="$1" python3 -c 'from arcadia.version import VERSION; print(VERSION)' 2>/dev/null || echo "?"; }
+if [ ! -f "$ANT/install.sh" ]; then
+    echo "No hay una versión anterior que se pueda reinstalar ($ANT/install.sh)"; exit 1
+fi
+NUEVA=$(version /opt/arcadia); VIEJA=$(version "$ANT")
+echo "$NUEVA -> $VIEJA"
+# copia propia: install.sh mueve /opt/arcadia a /opt/arcadia.anterior y borra lo que había allí
+rm -rf "$TRABAJO"; mkdir -p "$TRABAJO"; cp -a "$ANT" "$TRABAJO/arcadia"
+if ARCADIA_USUARIO="$USUARIO" ARCADIA_SIN_NUCLEOS=1 bash "$TRABAJO/arcadia/install.sh"; then
+    rm -rf /opt/arcadia.anterior "$TRABAJO"  # la versión que fallaba no se conserva
+    printf '{"de": "%s", "a": "%s", "fecha": %d}\n' "$NUEVA" "$VIEJA" "$(date +%s)" > "$DIR/revertida.json"
+    chown "$USUARIO": "$DIR/revertida.json"
+    echo "== vuelta atrás hecha; reinicio"
+    sleep 2
+    systemctl reboot
+else
+    echo "== la reinstalación de la versión anterior falló"
+    exit 1
+fi

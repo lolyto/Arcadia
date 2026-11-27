@@ -1,0 +1,53 @@
+#!/bin/bash
+# Actualizaciones de Debian para la consola. Como root (lo lanza arcadia-botones).
+#   arcadia-sistema-act buscar     apt-get update y lista de paquetes por actualizar
+#   arcadia-sistema-act instalar   instala todas las actualizaciones
+# Estado en /run/arcadia/sistema.json (la interfaz lo lee); registro en /var/log/arcadia-sistema-act.log
+set -u
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+MODO="${1:-buscar}"
+ESTADO=/run/arcadia/sistema.json
+LOG=/var/log/arcadia-sistema-act.log
+export DEBIAN_FRONTEND=noninteractive
+estado() {  # estado <etapa> <mensaje>   (añade la lista de pendientes)
+    mkdir -p /run/arcadia
+    apt list --upgradable 2>/dev/null | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u > /run/arcadia/sistema-paquetes.txt
+    python3 - "$1" "$2" > "$ESTADO.tmp" <<'PY'
+import json, sys, time
+paquetes = [l.strip() for l in open("/run/arcadia/sistema-paquetes.txt") if l.strip()]
+print(json.dumps({"estado": sys.argv[1], "mensaje": sys.argv[2], "paquetes": paquetes,
+                  "reiniciar": any(p.startswith(("linux-image", "linux-signed", "libc6", "systemd", "mesa", "libgl1-mesa", "firmware-"))
+                                   for p in paquetes) if sys.argv[1] == "listo" else False,
+                  "fecha": int(time.time())}))
+PY
+    chmod 644 "$ESTADO.tmp"; mv "$ESTADO.tmp" "$ESTADO"
+}
+exec >> "$LOG" 2>&1
+echo "== $(date) $MODO"
+case "$MODO" in
+    buscar)
+        estado buscando "Buscando actualizaciones…"
+        if apt-get update; then
+            estado listo "Búsqueda terminada"
+        else
+            estado error "No se pudo consultar los repositorios de Debian (¿hay internet?)"
+        fi
+        ;;
+    instalar)
+        # lo que se va a instalar decide si hará falta reiniciar
+        estado listo "Por instalar"; REINICIAR=$(python3 -c 'import json; print(int(json.load(open("/run/arcadia/sistema.json"))["reiniciar"]))')
+        estado instalando "Instalando actualizaciones…"
+        if apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+                --with-new-pkgs upgrade && apt-get -y autoremove; then
+            if [ "$REINICIAR" = 1 ]; then
+                estado reiniciar "Actualizaciones instaladas. Reinicia para terminar."
+            else
+                estado hecho "Actualizaciones instaladas."
+            fi
+        else
+            dpkg --configure -a || true
+            estado error "La instalación falló. Detalles en $LOG"
+        fi
+        ;;
+    *) echo "Modo desconocido: $MODO"; exit 1 ;;
+esac

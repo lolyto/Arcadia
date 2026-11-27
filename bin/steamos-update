@@ -1,0 +1,4 @@
+#!/bin/sh
+# Steam en modo juego (-steamos3) busca actualizaciones del sistema con esto. Arcadia se actualiza
+# por su cuenta: 7 = «no hay actualización».
+exit 7

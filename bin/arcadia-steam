@@ -1,0 +1,14 @@
+#!/bin/bash
+# Sin argumentos: abre Steam en modo juego (la interfaz de la Steam Deck) a pantalla completa.
+# Al salir de Steam (Menú → Apagar → Salir de Steam, o mantener Select + Start 2 s) vuelve a Arcadia.
+# Con steam://rungameid/<id> abre directamente ese juego: Steam arranca en segundo plano (-silent),
+# sin mostrar su interfaz; los juegos de Steam necesitan el cliente abierto para funcionar.
+LOG="$HOME/.cache/arcadia/steam.log"
+mkdir -p "$(dirname "$LOG")"
+export PATH="/usr/local/bin:/usr/games:$PATH"
+case "$1" in
+    steam://rungameid/*)
+        exec /usr/local/bin/arcadia-con-wm steam -silent "$@" > "$LOG" 2>&1 ;;
+    *)
+        exec /usr/local/bin/arcadia-con-wm steam -gamepadui "$@" > "$LOG" 2>&1 ;;
+esac

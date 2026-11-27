@@ -1,0 +1,42 @@
+#!/bin/bash
+# Descarga o actualiza los núcleos libretro (emuladores) desde el buildbot oficial de libretro.
+# Ejecutar como el usuario de Arcadia:  arcadia-nucleos
+set -u
+RA="$HOME/.config/retroarch"
+URL="https://buildbot.libretro.com/nightly/linux/x86_64/latest"
+ASSETS="https://buildbot.libretro.com/assets/frontend"
+NUCLEOS=$(PYTHONPATH=/opt/arcadia python3 -c 'from arcadia.sistemas import NUCLEOS; print(" ".join(NUCLEOS))')
+
+mkdir -p "$RA/cores" "$RA/info" "$RA/autoconfig"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+ok=0; mal=0
+echo "Descargando núcleos en $RA/cores"
+for n in $NUCLEOS; do
+    printf '  %-22s ' "$n"
+    if wget -q --timeout=40 --tries=3 "$URL/${n}_libretro.so.zip" -O "$tmp/n.zip" \
+        && unzip -oq "$tmp/n.zip" -d "$RA/cores"; then
+        echo "ok"; ok=$((ok + 1))
+    else
+        echo "ERROR"; mal=$((mal + 1))
+    fi
+done
+
+for a in info autoconfig shaders_glsl; do
+    dest="$RA/$a"
+    [ "$a" = shaders_glsl ] && dest="$RA/shaders"
+    printf '  %-22s ' "($a)"
+    if wget -q --timeout=90 --tries=3 "$ASSETS/$a.zip" -O "$tmp/$a.zip" \
+        && unzip -oq "$tmp/$a.zip" -d "$dest"; then
+        echo "ok"
+    else
+        echo "ERROR"
+    fi
+done
+
+# perfiles de mandos propios de Arcadia (mandos que no están en la base de RetroArch)
+/opt/arcadia/bin/arcadia-perfiles-mandos
+
+echo "Núcleos instalados: $ok   con error: $mal"
+[ "$mal" -eq 0 ]

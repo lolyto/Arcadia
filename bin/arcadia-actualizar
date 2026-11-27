@@ -1,0 +1,54 @@
+#!/bin/bash
+# Instala una actualización de Arcadia (arcadia.tar.gz) y reinicia el equipo. Como root.
+# Lo lanza arcadia-botones cuando el usuario confirma en la pantalla de la consola el paquete que
+# se subió desde el panel web. Uso: arcadia-actualizar <arcadia.tar.gz>
+# Estado en /run/arcadia/actualizar.json (la interfaz lo lee); registro en /var/log/arcadia-actualizar.log
+set -u
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+ORIGEN="${1:?falta el paquete}"
+TRABAJO=/var/lib/arcadia/actualizacion
+ESTADO=/run/arcadia/actualizar.json
+LOG=/var/log/arcadia-actualizar.log
+estado() {  # estado <etapa> <mensaje>
+    mkdir -p /run/arcadia
+    python3 -c 'import json,sys,time; print(json.dumps({"estado": sys.argv[1], "mensaje": sys.argv[2], "fecha": int(time.time())}))' "$1" "$2" > "$ESTADO.tmp"
+    chmod 644 "$ESTADO.tmp"; mv "$ESTADO.tmp" "$ESTADO"
+}
+exec > "$LOG" 2>&1
+echo "== $(date) actualizar desde $ORIGEN"
+estado instalando "Instalando la actualización…"
+rm -rf "$TRABAJO"; mkdir -p "$TRABAJO"; chmod 700 "$TRABAJO"
+# copia propia: el usuario ya no puede cambiar el paquete mientras se instala
+if ! cp -- "$ORIGEN" "$TRABAJO/arcadia.tar.gz"; then
+    estado error "No se encontró el paquete de la actualización."; exit 1
+fi
+# «filter=data»: sin rutas fuera de la carpeta, enlaces peligrosos ni dispositivos
+if ! python3 -c 'import sys,tarfile; tarfile.open(sys.argv[1]).extractall(sys.argv[2], filter="data")' \
+        "$TRABAJO/arcadia.tar.gz" "$TRABAJO"; then
+    estado error "El paquete está dañado o no es de Arcadia."; exit 1
+fi
+if [ ! -f "$TRABAJO/arcadia/install.sh" ] || [ ! -f "$TRABAJO/arcadia/arcadia/version.py" ]; then
+    estado error "El paquete no es una versión de Arcadia."; exit 1
+fi
+AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+if ARCADIA_USUARIO="${AUTO:-player1}" ARCADIA_SIN_NUCLEOS=1 bash "$TRABAJO/arcadia/install.sh"; then
+    rm -f -- "$ORIGEN" "$(dirname "$ORIGEN")/pendiente.json"
+    rm -rf "$TRABAJO"
+    # Periodo de prueba: si la interfaz nueva se cierra 3 veces seguidas al arrancar, arcadia-sesion
+    # pide volver a la versión anterior (arcadia-revertir). La interfaz borra la marca al arrancar bien.
+    USU="${AUTO:-player1}"; HOME_U=$(getent passwd "$USU" | cut -d: -f6)
+    if [ -n "$HOME_U" ] && [ -f /opt/arcadia.anterior/install.sh ]; then  # (desde 1.25.0)
+        PRUEBA="$HOME_U/.cache/arcadia/actualizacion/prueba"
+        mkdir -p "$(dirname "$PRUEBA")"
+        PYTHONPATH=/opt/arcadia python3 -c 'from arcadia.version import VERSION; print(VERSION)' > "$PRUEBA"
+        rm -f "$PRUEBA.fallos"
+        chown "$USU": "$(dirname "$PRUEBA")" "$PRUEBA"
+    fi
+    estado reiniciando "Arcadia actualizada. Reiniciando…"
+    echo "== instalada; reinicio"
+    sleep 3
+    systemctl reboot
+else
+    estado error "La instalación falló. Detalles en $LOG"
+    exit 1
+fi

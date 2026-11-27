@@ -1,0 +1,49 @@
+#!/bin/bash
+# Steam en modo juego de verdad (como SteamOS): Steam dentro de gamescope, dueño de la pantalla.
+# Lo arranca el .bash_profile en tty1 cuando la interfaz de Arcadia se cierra para «Steam» (la sesión
+# gráfica de Arcadia ya terminó). Al salir de Steam (Apagar → Cambiar a escritorio / Salir de Steam,
+# o Select + Start mantenidos 2 s) gamescope termina y el .bash_profile vuelve a abrir Arcadia.
+LOG="$HOME/.cache/arcadia/gamescope.log"
+mkdir -p "$(dirname "$LOG")"
+export PATH="/usr/local/bin:/usr/games:/usr/bin:/bin"
+GS=$(command -v gamescope) || { echo "gamescope no está instalado" > "$LOG"; exit 1; }
+
+# Lo mismo que gamescope-session en SteamOS: las funciones de gamescope que Steam puede usar
+export STEAM_GAMESCOPE_VRR_SUPPORTED=1
+export STEAM_GAMESCOPE_HAS_TEARING_SUPPORT=1
+export STEAM_GAMESCOPE_TEARING_SUPPORTED=1
+export STEAM_GAMESCOPE_NIS_SUPPORTED=1
+export STEAM_GAMESCOPE_FANCY_SCALING_SUPPORT=1
+export STEAM_GAMESCOPE_COLOR_TOYS=1
+export STEAM_GAMESCOPE_DYNAMIC_FPSLIMITER=1
+export STEAM_MULTIPLE_XWAYLANDS=1
+export STEAM_ENABLE_VOLUME_HANDLER=1
+export SRT_URLOPEN_PREFER_STEAM=1
+export QT_IM_MODULE=steam
+export GTK_IM_MODULE=Steam
+export STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1
+OPC=()
+# Superposición de rendimiento del menú rápido (···): mangoapp de MangoHud
+if command -v mangoapp >/dev/null; then
+    export STEAM_USE_MANGOAPP=1 STEAM_MANGOAPP_PRESETS_SUPPORTED=1 STEAM_DISABLE_MANGOAPP_ATOM_WORKAROUND=1
+    MANGOHUD_CONFIGFILE=$(mktemp /tmp/mangohud.XXXXXXXX)
+    export MANGOHUD_CONFIGFILE
+    echo "no_display" > "$MANGOHUD_CONFIGFILE"
+    OPC+=(--mangoapp)
+fi
+# Con una tele por HDMI / USB-C, primero la tele (como el modo televisión de Arcadia)
+OPC+=(-O '*,eDP-1')
+
+exec >> "$LOG" 2>&1
+echo "== $(date) modo juego ${1:+(juego $1)}"
+JUEGO=()
+if [[ "$1" =~ ^[0-9]+$ ]]; then
+    # Un juego de la biblioteca de Arcadia: Steam lo abre en cuanto arranca; al cerrarlo, se vuelve a
+    # Arcadia. Con la interfaz de Steam (no -silent): solo así Steam Input le pasa el mando al juego.
+    JUEGO=("steam://rungameid/$1")
+    PYTHONPATH=/opt/arcadia setsid python3 -m arcadia.modo_juego vigilar "$1" < /dev/null &
+fi
+# (sin -steamdeck: en otra consola, como la Legion Go S, Steam esperaba el mando de la Deck y el mando
+# no respondía en su interfaz)
+exec "$GS" -e --xwayland-count 2 --default-touch-mode 4 --hide-cursor-delay 3000 --fade-out-duration 200 \
+    "${OPC[@]}" -- steam -gamepadui -steamos3 -steampal "${JUEGO[@]}"

@@ -1,0 +1,698 @@
+#!/usr/bin/env python3
+"""Arcadia Navegador manejado con el mando: abre el navegador propio (arcadia/navegador.py)
+y convierte el mando en puntero (flecha visible) y teclado (teclado en pantalla).
+
+Uso: arcadia-navegador [dirección]   (lo abre Arcadia dentro de arcadia-con-wm)
+
+Mando (puntero):
+  Palanca izquierda  mover el puntero        A        clic (mantener: arrastrar)
+  Palanca derecha    desplazar la página     B        atrás
+  Cruceta            flechas del teclado     X        escribir dirección o búsqueda
+  Y                  teclado en pantalla     L / R    pestaña anterior / siguiente
+  +                  pestaña nueva           −        cerrar pestaña
+  ZL / ZR            alejar / acercar        L3       mostrar esta ayuda  ·  R3: tamaño normal
+  Mantener − y + 2 s: salir del navegador (vuelve a Arcadia)
+Teclado en pantalla: cruceta o palanca para elegir, A escribe, B borra, X espacio,
+  + (o «Ir») busca o abre la dirección, L mayúsculas, R símbolos, Y lo cierra.
+"""
+import os
+import subprocess
+import sys
+import time
+
+import evdev
+from evdev import ecodes as E
+from Xlib import X, XK, display as xdisplay
+from Xlib.ext import xtest
+
+try:
+    import tkinter as tk
+except ImportError:  # sin python3-tk: todo funciona menos el teclado en pantalla
+    tk = None
+
+CASA = os.path.expanduser("~")
+BASE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))  # /opt/arcadia
+ZONA_MUERTA = 0.18
+VEL_PUNTERO = 1500.0     # píxeles por segundo con la palanca a fondo (en una pantalla de 1920)
+VEL_SCROLL = 22.0        # pasos de rueda por segundo con la palanca a fondo
+MANTENER_SALIR = 2.0
+HZ = 240                 # vueltas por segundo (puntero suave)
+MEDIR = bool(os.environ.get("ARCADIA_NAV_MEDIR"))
+OCUPADO = os.path.join(os.path.expanduser("~"), ".cache", "arcadia", "navegador-descargando")
+MARCA_ENCIMA = "/run/arcadia/menu-encima"  # el menú rápido de Arcadia está abierto encima
+
+# Botones (códigos evdev). En los mandos tipo Xbox (xpad) el botón X es BTN_X y el Y es BTN_Y.
+B_A, B_B, B_X, B_Y = E.BTN_SOUTH, E.BTN_EAST, E.BTN_X, E.BTN_Y
+CRUCETA_BOTONES = {E.BTN_DPAD_LEFT: (-1, 0), E.BTN_DPAD_RIGHT: (1, 0),
+                   E.BTN_DPAD_UP: (0, -1), E.BTN_DPAD_DOWN: (0, 1)}
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def curva(v):
+    a = abs(v)
+    if a < ZONA_MUERTA:
+        return 0.0
+    t = min(1.0, (a - ZONA_MUERTA) / (1 - ZONA_MUERTA))
+    return (t ** 2.2) * (1 if v > 0 else -1)
+
+
+class Mando:
+    """Ejes con nombre lógico: lx/ly palanca izquierda, rx/ry derecha, hx/hy cruceta, zl/zr gatillos.
+    Los mandos tipo Xbox usan RX/RY para la palanca derecha y Z/RZ para los gatillos; los mandos
+    HID genéricos (p. ej. el receptor GameSir en otro modo) usan Z/RZ para la palanca derecha."""
+    def __init__(self, dev):
+        self.dev = dev
+        self.info = dict(dev.capabilities(absinfo=True).get(E.EV_ABS, []))
+        self.ejes = {}
+        self.mapa = {E.ABS_X: "lx", E.ABS_Y: "ly", E.ABS_HAT0X: "hx", E.ABS_HAT0Y: "hy",
+                     E.ABS_BRAKE: "zl", E.ABS_GAS: "zr"}
+        if E.ABS_RX in self.info:
+            self.mapa.update({E.ABS_RX: "rx", E.ABS_RY: "ry", E.ABS_Z: "zl", E.ABS_RZ: "zr"})
+        else:
+            self.mapa.update({E.ABS_Z: "rx", E.ABS_RZ: "ry"})
+
+    def eje(self, code, valor):
+        ai = self.info.get(code)
+        nombre = self.mapa.get(code)
+        if ai is None or ai.max == ai.min or nombre is None:
+            return 0.0
+        if nombre in ("hx", "hy"):
+            return float(max(-1, min(1, valor)))
+        if nombre in ("zl", "zr"):
+            return (valor - ai.min) / float(ai.max - ai.min)
+        centro = (ai.max + ai.min) / 2.0
+        return max(-1.0, min(1.0, (valor - centro) / ((ai.max - ai.min) / 2.0)))
+
+
+class TecladoPantalla:
+    FILAS = {
+        "min": ["1234567890", "qwertyuiop", "asdfghjklñ", "zxcvbnm.:/"],
+        "may": ["1234567890", "QWERTYUIOP", "ASDFGHJKLÑ", "ZXCVBNM-_?"],
+        "sim": ["!@#$%&*()=", "+-/\\|~^`'\"", "<>[]{}?;:,", "._¿¡€£°§¬@"],
+    }
+    ESPECIALES = [("Mayús", 1.5), ("Símbolos", 1.5), (".com", 1), ("Espacio", 3), ("Borrar", 1.5), ("Ir", 1.5)]
+
+    def __init__(self, raiz, control, ancho, alto):
+        self.raiz = raiz
+        self.control = control
+        self.w = ancho
+        self.h = int(alto * 0.42)
+        self.modo = "min"
+        self.fila, self.col = 1, 0
+        self.visible = False
+        raiz.overrideredirect(True)
+        self.geometria = "%dx%d+0+%d" % (self.w, self.h, alto - self.h)
+        raiz.geometry(self.geometria)
+        raiz.configure(bg="#202024")
+        self.lienzo = tk.Canvas(raiz, width=self.w, height=self.h, bg="#202024", highlightthickness=0)
+        self.lienzo.pack(fill="both", expand=True)
+        self.lienzo.bind("<ButtonPress-1>", self.toque)
+        self.margen = int(self.w * 0.04)
+        self.sep = max(4, int(self.w * 0.006))
+        self.u = (self.w - 2 * self.margen - 9 * self.sep) / 10.0
+        self.y0 = int(self.h * 0.13)
+        self.alto_tecla = (self.h - self.y0 - self.sep * 6) / 5.0
+        raiz.withdraw()
+
+    def filas(self):
+        res = []
+        for f in self.FILAS[self.modo]:
+            res.append([(ch, self.margen + i * (self.u + self.sep), self.u) for i, ch in enumerate(f)])
+        x, esp = self.margen, []
+        for nombre, n in self.ESPECIALES:
+            w = n * self.u + (n - 1) * self.sep
+            esp.append((nombre, x, w))
+            x += w + self.sep
+        res.append(esp)
+        return res
+
+    def mostrar(self, si=True):
+        self.visible = si
+        if si:
+            self.raiz.deiconify()
+            self.raiz.geometry(self.geometria)
+            self.raiz.lift()
+            self.dibujar()
+        else:
+            self.raiz.withdraw()
+
+    def mover(self, dx, dy):
+        filas = self.filas()
+        if dx:
+            self.col = max(0, min(len(filas[self.fila]) - 1, self.col + dx))
+        if dy:
+            n = max(0, min(len(filas) - 1, self.fila + dy))
+            if n != self.fila:
+                _, x, w = filas[self.fila][self.col]
+                centro = x + w / 2
+                self.col = min(range(len(filas[n])), key=lambda i: abs(filas[n][i][1] + filas[n][i][2] / 2 - centro))
+                self.fila = n
+        self.dibujar()
+
+    def pulsar(self, k=None):
+        if k is None:
+            k = self.filas()[self.fila][self.col][0]
+        c = self.control
+        if k == "Mayús":
+            self.modo = "min" if self.modo == "may" else "may"
+        elif k == "Símbolos":
+            self.modo = "min" if self.modo == "sim" else "sim"
+        elif k == "Espacio":
+            c.escribir(" ")
+        elif k == "Borrar":
+            c.tecla("BackSpace")
+        elif k == "Ir":
+            c.tecla("Return")
+            self.mostrar(False)
+            return
+        else:
+            c.escribir(k)
+        self.dibujar()
+
+    def toque(self, ev):
+        for f, fila in enumerate(self.filas()):
+            y = self.y0 + f * (self.alto_tecla + self.sep)
+            for col, (k, x, w) in enumerate(fila):
+                if x <= ev.x <= x + w and y <= ev.y <= y + self.alto_tecla:
+                    self.fila, self.col = f, col
+                    self.pulsar(k)
+                    return
+
+    def dibujar(self):
+        if not self.visible:
+            return
+        cv = self.lienzo
+        cv.delete("all")
+        t = max(10, int(self.alto_tecla * 0.36))
+        cv.create_text(self.w // 2, self.y0 // 2, fill="#a0a0a8", font=("DejaVu Sans", max(9, t // 2)),
+                       text="A escribir   ·   B borrar   ·   X espacio   ·   + ir   ·   L mayúsculas   ·   "
+                            "R símbolos   ·   Y cerrar")
+        for f, fila in enumerate(self.filas()):
+            y = self.y0 + f * (self.alto_tecla + self.sep)
+            for col, (k, x, w) in enumerate(fila):
+                activa = (k == "Mayús" and self.modo == "may") or (k == "Símbolos" and self.modo == "sim")
+                fondo = "#00a8e1" if activa else ("#2f6f3f" if k == "Ir" else "#3a3a40")
+                sel = f == self.fila and col == self.col
+                cv.create_rectangle(x, y, x + w, y + self.alto_tecla, fill=fondo,
+                                    outline="#00c4f0" if sel else fondo, width=5 if sel else 1)
+                cv.create_text(x + w / 2, y + self.alto_tecla / 2, text=k, fill="white",
+                               font=("DejaVu Sans", t if len(k) == 1 else int(t * 0.7), "bold" if len(k) > 1 else ""))
+
+
+class Flecha:
+    """Puntero visible: la sesión de Arcadia arranca Xorg con -nocursor, así que el puntero se
+    dibuja con una ventanita con forma de flecha que lo sigue. No recibe clics (forma de entrada
+    vacía): pasan a la página que está debajo."""
+    FUERA = [(0, 0), (0, 0.84), (0.22, 0.66), (0.37, 1.0), (0.53, 0.93), (0.38, 0.6), (0.64, 0.6)]
+    DENTRO = [(0.07, 0.17), (0.07, 0.67), (0.24, 0.53), (0.4, 0.89), (0.45, 0.87), (0.29, 0.52), (0.48, 0.52)]
+
+    def __init__(self, d, alto):
+        from Xlib.ext import shape
+        self.d = d
+        pant = d.screen()
+        raiz = pant.root
+        s = max(28, int(alto / 24))
+        fuera = [(int(x * (s - 1)), int(y * (s - 1))) for x, y in self.FUERA]
+        dentro = [(int(x * (s - 1)), int(y * (s - 1))) for x, y in self.DENTRO]
+        mascara = raiz.create_pixmap(s, s, 1)
+        g0 = mascara.create_gc(foreground=0, background=0)
+        mascara.fill_rectangle(g0, 0, 0, s, s)
+        g1 = mascara.create_gc(foreground=1, background=0)
+        mascara.fill_poly(g1, X.Complex, X.CoordModeOrigin, fuera)
+        dibujo = raiz.create_pixmap(s, s, pant.root_depth)
+        negro = dibujo.create_gc(foreground=pant.black_pixel)
+        dibujo.fill_rectangle(negro, 0, 0, s, s)
+        blanco = dibujo.create_gc(foreground=pant.white_pixel)
+        dibujo.fill_poly(blanco, X.Complex, X.CoordModeOrigin, dentro)
+        self.w = raiz.create_window(0, 0, s, s, 0, pant.root_depth, X.InputOutput, X.CopyFromParent,
+                                    background_pixmap=dibujo, override_redirect=True)
+        self.w.shape_mask(shape.SO.Set, shape.SK.Bounding, 0, 0, mascara)
+        self.w.shape_rectangles(shape.SO.Set, getattr(shape.SK, "Input", 2), X.Unsorted, 0, 0, [])
+        self.w.map()
+        self.pos = None
+        self.t_subir = 0.0
+        d.flush()
+
+    def actualizar(self, pos=None):
+        if pos is None:
+            p = self.d.screen().root.query_pointer()
+            pos = (p.root_x, p.root_y)
+        ahora = time.monotonic()
+        if pos != self.pos:
+            self.pos = pos
+            self.w.configure(x=pos[0], y=pos[1], stack_mode=X.Above)
+            self.d.flush()
+        elif ahora > self.t_subir:  # que quede por encima del navegador y del teclado
+            self.t_subir = ahora + 0.3
+            self.w.configure(stack_mode=X.Above)
+            self.d.flush()
+
+
+class Control:
+    def __init__(self, ff):
+        self.ff = ff
+        self.d = xdisplay.Display()
+        pant = self.d.screen()
+        self.ancho, self.alto = pant.width_in_pixels, pant.height_in_pixels
+        self.mandos = {}
+        self.descartados = set()
+        self.t_escaneo = 0.0
+        self.pulsados = set()
+        self.combo_desde = None
+        self.combo_usado = False
+        self.resto = [0.0, 0.0]
+        self.scroll = [0.0, 0.0]
+        self.dir = (0, 0)
+        self.t_rep = 0.0
+        self.gatillo = {}
+        self.a_raton = False
+        self.libre_kc = None
+        self.saliendo = None
+        self.osk = None
+        self.ayuda = None
+        self.t_ayuda = 0.0
+        self.mover_a(self.ancho // 2, self.alto // 2)
+        try:
+            self.flecha = Flecha(self.d, self.alto)
+        except Exception as e:
+            log("no se pudo dibujar el puntero:", repr(e))
+            self.flecha = None
+
+    # ---- X: puntero y teclas ----
+    def mover_a(self, x, y):
+        xtest.fake_input(self.d, X.MotionNotify, x=int(x), y=int(y))
+        self.d.sync()
+
+    def boton_raton(self, n, pulsado=None):
+        if pulsado is None:
+            xtest.fake_input(self.d, X.ButtonPress, n)
+            xtest.fake_input(self.d, X.ButtonRelease, n)
+        else:
+            xtest.fake_input(self.d, X.ButtonPress if pulsado else X.ButtonRelease, n)
+        self.d.sync()
+
+    def kc(self, nombre):
+        return self.d.keysym_to_keycode(XK.string_to_keysym(nombre))
+
+    def tecla(self, *nombres):
+        kcs = [k for k in (self.kc(n) for n in nombres) if k]
+        for k in kcs:
+            xtest.fake_input(self.d, X.KeyPress, k)
+        for k in reversed(kcs):
+            xtest.fake_input(self.d, X.KeyRelease, k)
+        self.d.sync()
+
+    @staticmethod
+    def keysym(ch):
+        return ord(ch) if ord(ch) < 0x100 else 0x01000000 + ord(ch)
+
+    def preparar_teclas(self, caracteres):
+        """Busca, para cada carácter del teclado en pantalla, una tecla que lo escriba sola o con
+        Mayús en la distribución actual (latam, es, us…). A los que no tienen (p. ej. «€», o «:»
+        si solo está en AltGr) les asigna al empezar una tecla libre del servidor X: así el
+        navegador conoce la distribución nueva antes de que se escriba nada (si se cambia en el
+        momento de escribir, la primera pulsación se pierde)."""
+        info = self.d.display.info
+        mn, mx = info.min_keycode, info.max_keycode
+        mapa = self.d.get_keyboard_mapping(mn, mx - mn + 1)
+        self.teclas = {}
+        libres = [mn + i for i in range(len(mapa) - 1, -1, -1) if not any(mapa[i])]
+        for ch in dict.fromkeys(caracteres):
+            ks = self.keysym(ch)
+            for i, syms in enumerate(mapa):
+                if syms and syms[0] == ks:
+                    self.teclas[ch] = (mn + i, False)
+                    break
+                if len(syms) > 1 and syms[1] == ks and (syms[0] != ks):
+                    self.teclas.setdefault(ch, (mn + i, True))
+            if ch not in self.teclas and libres:
+                k = libres.pop(0)
+                self.d.change_keyboard_mapping(k, [(ks, ks)])
+                self.teclas[ch] = (k, False)
+                log("tecla %r -> keycode libre %d" % (ch, k))
+        self.d.sync()
+
+    def escribir(self, texto):
+        shift = self.kc("Shift_L")
+        for ch in texto:
+            k, mayus = getattr(self, "teclas", {}).get(ch, (0, False))
+            if not k:  # carácter no preparado: prepararlo ahora y dar tiempo a que lo vean
+                self.preparar_teclas(list(getattr(self, "teclas", {})) + [ch])
+                time.sleep(0.15)
+                k, mayus = self.teclas.get(ch, (0, False))
+                if not k:
+                    continue
+            if mayus:
+                xtest.fake_input(self.d, X.KeyPress, shift)
+            xtest.fake_input(self.d, X.KeyPress, k)
+            xtest.fake_input(self.d, X.KeyRelease, k)
+            if mayus:
+                xtest.fake_input(self.d, X.KeyRelease, shift)
+            self.d.sync()
+
+    # ---- mandos ----
+    def escanear(self):
+        """Mandos conectados. Los demás dispositivos (teclado, táctil, botones…) se recuerdan para no
+        volver a abrirlos cada vez: abrir y consultar los ~20 dispositivos del equipo congelaba el
+        puntero un instante cada 2 segundos."""
+        actuales = set(evdev.list_devices())
+        for p in list(self.mandos):
+            if p not in actuales:
+                self.mandos.pop(p)
+        self.descartados &= actuales  # si se desconecta y vuelve, revisarlo de nuevo
+        for p in actuales - set(self.mandos) - self.descartados:
+            try:
+                d = evdev.InputDevice(p)
+            except OSError:
+                continue
+            caps = d.capabilities()
+            if E.EV_ABS in caps and E.BTN_SOUTH in caps.get(E.EV_KEY, []):
+                self.mandos[p] = Mando(d)
+                log("mando:", d.name, p)
+            else:
+                self.descartados.add(p)
+                d.close()
+
+    def eje(self, nombre):
+        v = 0.0
+        for m in self.mandos.values():
+            x = m.ejes.get(nombre, 0.0)
+            if abs(x) > abs(v):
+                v = x
+        return v
+
+    def leer(self):
+        for p, m in list(self.mandos.items()):
+            try:
+                for ev in m.dev.read():
+                    if ev.type == E.EV_KEY and ev.value in (0, 1):
+                        self.boton(ev.code, ev.value == 1)
+                    elif ev.type == E.EV_ABS and ev.code in m.mapa:
+                        nombre = m.mapa[ev.code]
+                        m.ejes[nombre] = m.eje(ev.code, ev.value)
+                        if nombre in ("zl", "zr"):
+                            self.revisar_gatillo(nombre, m.ejes[nombre])
+            except BlockingIOError:
+                pass
+            except OSError:
+                self.mandos.pop(p, None)
+
+    def revisar_gatillo(self, nombre, v):
+        antes = self.gatillo.get(nombre, False)
+        ahora = v > 0.5 if not antes else v > 0.3
+        if ahora and not antes:
+            self.boton(E.BTN_TL2 if nombre == "zl" else E.BTN_TR2, True)
+        elif antes and not ahora:
+            self.boton(E.BTN_TL2 if nombre == "zl" else E.BTN_TR2, False)
+        self.gatillo[nombre] = ahora
+
+    def osk_visible(self):
+        return self.osk is not None and self.osk.visible
+
+    def boton(self, code, pulsado):
+        if pulsado:
+            self.pulsados.add(code)
+        else:
+            self.pulsados.discard(code)
+        if code in (E.BTN_SELECT, E.BTN_START):
+            if pulsado and {E.BTN_SELECT, E.BTN_START} <= self.pulsados:
+                self.combo_desde = time.monotonic()
+                self.combo_usado = True
+            elif not pulsado:
+                self.combo_desde = None
+                if not (self.pulsados & {E.BTN_SELECT, E.BTN_START}):
+                    usado, self.combo_usado = self.combo_usado, False
+                    if not usado:
+                        self.boton_simple(code)
+            return
+        if code in CRUCETA_BOTONES:
+            return  # se leen en cada vuelta (con repetición)
+        if code == B_A and (self.a_raton or (pulsado and not self.osk_visible())):
+            self.a_raton = pulsado  # el clic se suelta aunque entretanto se abra el teclado
+            self.boton_raton(1, pulsado)
+            return
+        if pulsado:
+            self.boton_simple(code)
+
+    def boton_simple(self, code):
+        osk = self.osk
+        if self.osk_visible():
+            if code == B_A:
+                osk.pulsar()
+            elif code == B_B:
+                self.tecla("BackSpace")
+            elif code == B_X:
+                self.escribir(" ")
+            elif code == B_Y:
+                osk.mostrar(False)
+            elif code == E.BTN_START:
+                osk.pulsar("Ir")
+            elif code == E.BTN_TL:
+                osk.pulsar("Mayús")
+            elif code == E.BTN_TR:
+                osk.pulsar("Símbolos")
+            return
+        if code == B_B:
+            self.tecla("Alt_L", "Left")
+        elif code == B_X:
+            self.tecla("Control_L", "l")
+            if osk:
+                osk.mostrar(True)
+        elif code == B_Y:
+            if osk:
+                osk.mostrar(True)
+        elif code == E.BTN_TL:
+            self.tecla("Control_L", "Shift_L", "Tab")
+        elif code == E.BTN_TR:
+            self.tecla("Control_L", "Tab")
+        elif code == E.BTN_TL2:
+            self.tecla("Control_L", "minus")
+        elif code == E.BTN_TR2:
+            self.tecla("Control_L", "equal")
+        elif code == E.BTN_THUMBR:
+            self.tecla("Control_L", "0")
+        elif code == E.BTN_THUMBL:
+            self.mostrar_ayuda()
+        elif code == E.BTN_START:
+            self.tecla("Control_L", "t")
+            if osk:
+                osk.mostrar(True)
+        elif code == E.BTN_SELECT:
+            self.tecla("Control_L", "w")
+
+    def direccion(self):
+        hx, hy = self.eje("hx"), self.eje("hy")
+        dx = int(round(hx)) if abs(hx) > 0.5 else 0
+        dy = int(round(hy)) if abs(hy) > 0.5 else 0
+        for code, (bx, by) in CRUCETA_BOTONES.items():
+            if code in self.pulsados:
+                dx, dy = dx or bx, dy or by
+        if self.osk_visible() and not (dx or dy):
+            lx, ly = self.eje("lx"), self.eje("ly")
+            if max(abs(lx), abs(ly)) > 0.55:
+                if abs(lx) > abs(ly):
+                    dx = 1 if lx > 0 else -1
+                else:
+                    dy = 1 if ly > 0 else -1
+        return dx, dy
+
+    def paso(self, dx, dy):
+        if self.osk_visible():
+            self.osk.mover(dx, dy)
+        else:
+            if dx:
+                self.tecla("Right" if dx > 0 else "Left")
+            if dy:
+                self.tecla("Down" if dy > 0 else "Up")
+
+    def mostrar_ayuda(self):
+        if self.ayuda is None:
+            return
+        self.ayuda.deiconify()
+        self.ayuda.lift()
+        self.t_ayuda = time.monotonic() + 7
+
+    def vuelta(self, dt):
+        ahora = time.monotonic()
+        if ahora - self.t_escaneo > 2:
+            self.t_escaneo = ahora
+            self.escanear()
+        self.leer()
+        if os.path.exists(MARCA_ENCIMA):
+            # menú rápido de Arcadia encima: el mando es suyo; olvidar lo que estaba apretado
+            # (el + que lo abrió nunca se ve soltar aquí) para no disparar nada al volver
+            self.pulsados.clear()
+            self.combo_desde, self.combo_usado, self.dir = None, False, (0, 0)
+            if self.a_raton:
+                self.a_raton = False
+                self.boton_raton(1, False)
+            for m in self.mandos.values():
+                m.ejes.clear()
+            self.resto = [0.0, 0.0]
+            return self.ff.poll() is None
+        # cruceta (y palanca con el teclado abierto), con repetición al mantener
+        d = self.direccion()
+        if d != self.dir:
+            self.dir = d
+            if d != (0, 0):
+                self.paso(*d)
+                self.t_rep = ahora + 0.35
+        elif d != (0, 0) and ahora >= self.t_rep:
+            self.paso(*d)
+            self.t_rep = ahora + 0.08
+        # palanca izquierda: puntero (una sola consulta de la posición por vuelta, que también usa la flecha)
+        pos = None
+        if not self.osk_visible():
+            vel = VEL_PUNTERO * self.ancho / 1920.0
+            vx, vy = curva(self.eje("lx")), curva(self.eje("ly"))
+            if vx or vy:
+                self.resto[0] += vx * vel * dt
+                self.resto[1] += vy * vel * dt
+                mx, my = int(self.resto[0]), int(self.resto[1])
+                if mx or my:
+                    self.resto[0] -= mx
+                    self.resto[1] -= my
+                    p = self.d.screen().root.query_pointer()
+                    pos = (max(0, min(self.ancho - 1, p.root_x + mx)), max(0, min(self.alto - 1, p.root_y + my)))
+                    self.mover_a(*pos)
+            else:
+                self.resto = [0.0, 0.0]
+        # palanca derecha: rueda del ratón
+        for i, (code, menos, mas) in enumerate((("ry", 4, 5), ("rx", 6, 7))):
+            v = curva(self.eje(code))
+            if not v:
+                self.scroll[i] = 0.0
+                continue
+            self.scroll[i] += v * VEL_SCROLL * dt
+            while self.scroll[i] >= 1:
+                self.scroll[i] -= 1
+                self.boton_raton(mas)
+            while self.scroll[i] <= -1:
+                self.scroll[i] += 1
+                self.boton_raton(menos)
+        # salir: mantener − y +
+        if self.combo_desde and ahora - self.combo_desde >= MANTENER_SALIR and not self.saliendo:
+            log("salir del navegador")
+            self.saliendo = ahora
+            self.tecla("Control_L", "q")
+        if self.saliendo and ahora - self.saliendo > 6 and self.ff.poll() is None:
+            if os.path.exists(OCUPADO):
+                self.saliendo = None  # hay descargas: el navegador está preguntando si salir
+            else:
+                self.ff.terminate()  # no respondió a Ctrl+Q
+                self.saliendo = ahora + 100
+        if self.ayuda is not None and self.t_ayuda and ahora > self.t_ayuda:
+            self.t_ayuda = 0.0
+            self.ayuda.withdraw()
+        if self.flecha is not None:
+            self.flecha.actualizar(pos)
+        if MEDIR:
+            self.medir(dt)
+        return self.ff.poll() is None
+
+    def medir(self, dt):
+        """ARCADIA_NAV_MEDIR=1: cada 5 s, cuánto tardan las vueltas (para revisar los tirones)."""
+        m = getattr(self, "_m", None)
+        if m is None:
+            m = self._m = {"t": time.monotonic(), "dts": []}
+        m["dts"].append(dt * 1000)
+        if time.monotonic() - m["t"] >= 5:
+            d = sorted(m["dts"])
+            log("vueltas: %d  media %.1f ms  p99 %.1f ms  máx %.1f ms" % (
+                len(d), sum(d) / len(d), d[int(len(d) * 0.99) - 1], d[-1]))
+            m["t"], m["dts"] = time.monotonic(), []
+
+
+def crear_ayuda(raiz, ancho, alto):
+    v = tk.Toplevel(raiz)
+    v.withdraw()  # colocarla antes de que se vea (si no, queda en la esquina)
+    v.overrideredirect(True)
+    texto = ("Palanca izq.: puntero   ·   A: clic   ·   Palanca der.: desplazar   ·   B: atrás\n"
+             "X: escribir dirección   ·   Y: teclado   ·   L / R: pestañas   ·   +: pestaña nueva   ·   "
+             "−: cerrar pestaña\nZL / ZR: zoom   ·   L3: esta ayuda   ·   Mantener − y + 2 s: volver a Arcadia")
+    tam = max(10, int(alto / 70))
+    et = tk.Label(v, text=texto, fg="white", bg="#202024", font=("DejaVu Sans", tam), justify="center",
+                  padx=tam * 2, pady=tam)
+    et.pack()
+    v.update_idletasks()
+    w, h = v.winfo_reqwidth(), v.winfo_reqheight()
+    v.geometry("%dx%d+%d+%d" % (w, h, (ancho - w) // 2, alto - h - int(alto * 0.05)))
+    v.update_idletasks()
+    return v
+
+
+def main():
+    args = sys.argv[1:2]
+    env = dict(os.environ, PYTHONPATH=BASE)
+    ff = subprocess.Popen([sys.executable, "-m", "arcadia.navegador"] + args, env=env, cwd=BASE,
+                          stdout=sys.stdout, stderr=sys.stdout)
+    log("navegador", ff.pid, args)
+    c = Control(ff)
+    if tk is None:
+        log("sin python3-tk: no hay teclado en pantalla")
+        t = time.monotonic()
+        while True:
+            time.sleep(0.01)
+            ahora = time.monotonic()
+            if not c.vuelta(ahora - t):
+                break
+            t = ahora
+        return 0
+    raiz = tk.Tk()
+    c.osk = TecladoPantalla(raiz, c, c.ancho, c.alto)
+    c.preparar_teclas("".join("".join(f) for f in TecladoPantalla.FILAS.values()) + " .com")
+    c.ayuda = crear_ayuda(raiz, c.ancho, c.alto)
+    c.mostrar_ayuda()
+    if os.environ.get("ARCADIA_NAV_PRUEBA"):  # pruebas: abrir el teclado y escribir algo
+        def prueba():
+            c.osk.mostrar(True)
+            c.tecla("Control_L", "l")
+            c.escribir(os.environ["ARCADIA_NAV_PRUEBA"])
+        raiz.after(6000, prueba)
+    # Bucle a ritmo fijo (HZ vueltas por segundo) en vez de raiz.after(10): los temporizadores de Tk
+    # se retrasan de forma irregular y el puntero avanzaba a saltos.
+    periodo = 1.0 / HZ
+    t = subir = time.monotonic()
+    proxima = t + periodo
+    while True:
+        try:
+            raiz.update()
+        except tk.TclError:  # ventana cerrada
+            break
+        ahora = time.monotonic()
+        try:
+            sigue = c.vuelta(ahora - t)
+        except Exception as e:  # que un error del mando no deje colgado el navegador
+            log("error:", repr(e))
+            sigue = c.ff.poll() is None
+        t = ahora
+        if not sigue:
+            break
+        # que el teclado y la ayuda queden por encima del navegador
+        if ahora > subir and not os.path.exists(MARCA_ENCIMA):  # con el menú rápido encima, no taparlo
+            subir = ahora + 1.0
+            if c.osk.visible:
+                raiz.lift()
+            if c.t_ayuda:
+                c.ayuda.lift()
+        espera = proxima - time.monotonic()
+        if espera > 0:
+            time.sleep(espera)
+            proxima += periodo
+        else:
+            proxima = time.monotonic() + periodo  # atrasado: no intentar recuperar
+    try:
+        raiz.destroy()
+    except tk.TclError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    log_ruta = os.path.join(CASA, ".cache/arcadia/navegador.log")
+    os.makedirs(os.path.dirname(log_ruta), exist_ok=True)
+    sys.stdout = sys.stderr = open(log_ruta, "w", buffering=1)
+    sys.exit(main())

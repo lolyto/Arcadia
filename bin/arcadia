@@ -1,0 +1,3 @@
+#!/bin/sh
+# Interfaz principal de Arcadia
+PYTHONPATH=/opt/arcadia exec python3 -m arcadia.frontend "$@"

@@ -1,0 +1,7 @@
+# Arcadia: acceso del usuario a la interfaz HID en bruto (hidraw) de los mandos integrados que
+# Steam maneja de forma nativa. Sin esto Steam solo ve un mando genérico y no recibe los botones
+# extra (Legion Go S: botones Legion = Steam y «…» de acceso rápido, palancas traseras, giroscopio).
+# uaccess: el usuario con la sesión activa (el de Arcadia en tty1); input: por si no hay sesión.
+
+# Lenovo Legion Go S (mando integrado, chip WCH 1a86:e310)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e310", MODE="0660", GROUP="input", TAG+="uaccess"

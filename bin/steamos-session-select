@@ -1,0 +1,4 @@
+#!/bin/sh
+# Steam en modo juego (-steamos3) llama a esto con «Cambiar a escritorio»: en Arcadia el «escritorio»
+# es la interfaz de Arcadia. Se cierra Steam; gamescope termina y el .bash_profile vuelve a abrir Arcadia.
+exec steam -shutdown >/dev/null 2>&1

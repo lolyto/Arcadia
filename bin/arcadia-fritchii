@@ -1,0 +1,14 @@
+#!/bin/bash
+# Instala o actualiza Fritchii (emulador de Switch 2) en ~/.local/share/arcadia/fritchii.
+# Uso:  arcadia-fritchii [Fritchii-vX-Linux-x86_64.AppImage]   (sin argumento: la última de GitHub)
+# También se hace desde la consola: Ajustes → Fritchii. No necesita root.
+set -eu
+if [ "$(id -u)" = 0 ]; then
+    AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+    USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+    HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+    ARG=""
+    [ $# -gt 0 ] && ARG=$(readlink -f "$1")
+    exec runuser -u "$USUARIO" -- env HOME="$HOME_U" PYTHONPATH=/opt/arcadia python3 -m arcadia.fritchii $ARG
+fi
+exec env PYTHONPATH=/opt/arcadia python3 -m arcadia.fritchii "$@"

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Instala o actualiza RPCS3 (emulador de PS3) en ~/.local/share/arcadia/rpcs3.
+# Uso:  arcadia-rpcs3 [rpcs3-vX_linux64.AppImage]   (sin argumento: la última de GitHub)
+#       arcadia-rpcs3 firmware                      (instala ~/bios/ps3/PS3UPDAT.PUP)
+# También se hace desde la consola: Ajustes → RPCS3. No necesita root.
+set -eu
+if [ "$(id -u)" = 0 ]; then
+    AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+    USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+    HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+    ARG=""
+    if [ $# -gt 0 ]; then
+        if [ "$1" = firmware ]; then ARG=firmware; else ARG=$(readlink -f "$1"); fi
+    fi
+    exec runuser -u "$USUARIO" -- env HOME="$HOME_U" PYTHONPATH=/opt/arcadia python3 -m arcadia.rpcs3 $ARG
+fi
+exec env PYTHONPATH=/opt/arcadia python3 -m arcadia.rpcs3 "$@"

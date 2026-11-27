@@ -1,0 +1,9 @@
+[Unit]
+Description=Arcadia: volver a la versión anterior si la nueva no arranca
+
+[Path]
+# lo crea arcadia-sesion tras 3 cierres seguidos de la interfaz recién actualizada
+PathExists=@HOME@/.cache/arcadia/actualizacion/revertir
+
+[Install]
+WantedBy=multi-user.target

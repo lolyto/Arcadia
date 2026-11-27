@@ -1,0 +1,12 @@
+#!/bin/bash
+# Descarga el catálogo de carátulas de Switch / Switch 2 (titledb) a ~/.local/share/arcadia/switch_caratulas.db.
+# Uso:  arcadia-switch-caratulas            (baja lo que falte; se puede cortar y retomar)
+#       arcadia-switch-caratulas --estado   (resumen)
+set -eu
+if [ "$(id -u)" = 0 ]; then
+    AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+    USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+    HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+    exec runuser -u "$USUARIO" -- env HOME="$HOME_U" PYTHONPATH=/opt/arcadia python3 -m arcadia.switchdb "$@"
+fi
+exec env PYTHONPATH=/opt/arcadia python3 -m arcadia.switchdb "$@"

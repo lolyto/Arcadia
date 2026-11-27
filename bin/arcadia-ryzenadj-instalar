@@ -1,0 +1,33 @@
+#!/bin/bash
+# Compila e instala ryzenadj (control de vatios de los procesadores AMD Ryzen móviles) en
+# /usr/local/bin. Lo usa el modo de energía de Arcadia en consolas portátiles AMD (Legion Go S).
+# ryzenadj habla con el procesador por /dev/mem: necesita el parámetro de arranque iomem=relaxed.
+# Uso (root): arcadia-ryzenadj-instalar [--forzar]
+set -e
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root."; exit 1; }
+if command -v ryzenadj >/dev/null && [ "${1:-}" != "--forzar" ]; then
+    echo "ryzenadj ya está instalado."
+else
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get install -y -q cmake build-essential pkg-config libpci-dev >/dev/null
+    T=$(mktemp -d)
+    trap 'rm -rf "$T"' EXIT
+    # última versión publicada; si la API de GitHub no responde (límite de consultas), la rama principal
+    URL=$(python3 -c 'import json,urllib.request as u; print(json.load(u.urlopen(u.Request("https://api.github.com/repos/FlyGoat/RyzenAdj/releases/latest", headers={"User-Agent":"arcadia"}), timeout=30))["tarball_url"])' 2>/dev/null) \
+        || URL=https://codeload.github.com/FlyGoat/RyzenAdj/tar.gz/refs/heads/master
+    wget -qO "$T/r.tar.gz" --header="User-Agent: arcadia" "$URL"
+    tar xzf "$T/r.tar.gz" -C "$T"
+    D=$(find "$T" -maxdepth 1 -mindepth 1 -type d | head -1)
+    cmake -S "$D" -B "$D/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+    make -C "$D/build" -j"$(nproc)" >/dev/null
+    install -m 755 "$D/build/ryzenadj" /usr/local/bin/ryzenadj
+    echo "ryzenadj instalado: $(basename "$URL")"
+fi
+# acceso a /dev/mem para ryzenadj
+G=/etc/default/grub.d/arcadia-ryzenadj.cfg
+if [ ! -f "$G" ]; then
+    mkdir -p /etc/default/grub.d
+    echo 'GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT iomem=relaxed"' > "$G"
+    update-grub >/dev/null 2>&1 || true
+    echo "Agregado iomem=relaxed al arranque (hace falta reiniciar)."
+fi

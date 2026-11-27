@@ -1,0 +1,37 @@
+#!/bin/bash
+# Copia los perfiles de mandos propios de Arcadia a RetroArch y retira los de RetroArch que
+# describen el mismo mando (mismo controlador, fabricante y producto) con otros botones.
+# Ejecutar como el usuario de Arcadia (lo llaman install.sh y arcadia-nucleos).
+RA="$HOME/.config/retroarch/autoconfig"
+BASE=/opt/arcadia/data/autoconfig
+mkdir -p "$RA"
+[ -d "$BASE" ] || exit 0
+cp -r "$BASE/." "$RA/"
+python3 - "$RA" "$BASE" <<'EOF'
+import os, re, sys
+ra, base = sys.argv[1], sys.argv[2]
+
+def ids(p):
+    try:
+        t = open(p, encoding="utf-8", errors="ignore").read()
+    except OSError:
+        return None
+    d = re.search(r'input_driver\s*=\s*"?(\w+)', t)
+    v = re.search(r'input_vendor_id\s*=\s*"?(\d+)', t)
+    pr = re.search(r'input_product_id\s*=\s*"?(\d+)', t)
+    return (d.group(1) if d else "", v.group(1), pr.group(1)) if v and pr else None
+
+propios, nombres = set(), set()
+for raiz, _, fs in os.walk(base):
+    for f in fs:
+        nombres.add(f)
+        i = ids(os.path.join(raiz, f))
+        if i:
+            propios.add(i)
+for raiz, _, fs in os.walk(ra):
+    for f in fs:
+        p = os.path.join(raiz, f)
+        if f not in nombres and ids(p) in propios:
+            os.remove(p)
+            print("  perfil de RetroArch reemplazado:", f)
+EOF

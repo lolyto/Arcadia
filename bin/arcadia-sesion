@@ -1,0 +1,43 @@
+#!/bin/sh
+# Sesión gráfica de Arcadia (la arranca startx en tty1). Si la interfaz se cierra
+# por un error, vuelve a abrirse; con el código 42 ("Salir al terminal") termina.
+xset s off -dpms s noblank 2>/dev/null
+xsetroot -solid black 2>/dev/null
+# Modo televisión (como la Switch): vigila el HDMI. Con una tele ya conectada al arrancar, la imagen
+# pasa a ella antes de abrir la interfaz (se espera a que el vigilante lo anote, hasta 4 s; sin
+# pantalla propia, como el NUC, el vigilante termina enseguida y no se espera).
+PANTALLA="$HOME/.cache/arcadia/pantalla.json"
+rm -f "$PANTALLA"
+/usr/local/bin/arcadia-pantallas >> "$HOME/.cache/arcadia/pantallas.log" 2>&1 &
+VIGILANTE=$!
+for i in $(seq 40); do
+    [ -e "$PANTALLA" ] && break
+    kill -0 "$VIGILANTE" 2>/dev/null || break
+    sleep 0.1
+done
+# Tras una actualización (marca «prueba», la borra la interfaz cuando arranca bien): si se cierra
+# 3 veces seguidas, se pide volver a la versión anterior (arcadia-revertir.path, como root).
+ACT="$HOME/.cache/arcadia/actualizacion"
+while true; do
+    /usr/local/bin/arcadia
+    r=$?
+    if [ $r -eq 42 ]; then
+        touch "$HOME/.cache/arcadia/salir"
+        exit 0
+    fi
+    if [ $r -eq 43 ]; then
+        # Steam en modo juego: se cierra la sesión gráfica y el .bash_profile abre gamescope con Steam
+        touch "$HOME/.cache/arcadia/modo-juego"
+        kill "$VIGILANTE" 2>/dev/null
+        exit 0
+    fi
+    if [ $r -ne 0 ] && [ -e "$ACT/prueba" ]; then
+        n=$(( $(cat "$ACT/prueba.fallos" 2>/dev/null || echo 0) + 1 ))
+        echo "$n" > "$ACT/prueba.fallos"
+        if [ "$n" -ge 3 ]; then
+            touch "$ACT/revertir"
+            sleep 30  # arcadia-revertir reinstala la anterior y reinicia el equipo
+        fi
+    fi
+    sleep 1
+done

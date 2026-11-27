@@ -1,0 +1,7 @@
+[Unit]
+Description=Arcadia: volver a la versión anterior
+
+[Service]
+Type=oneshot
+Environment=ARCADIA_USUARIO=@USUARIO@
+ExecStart=/bin/bash /opt/arcadia/bin/arcadia-revertir

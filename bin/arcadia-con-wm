@@ -1,0 +1,14 @@
+#!/bin/bash
+# Ejecuta un programa con un gestor de ventanas mínimo (matchbox): todas las ventanas a
+# pantalla completa y sin bordes. Lo necesitan Steam y Ryubing, que piden pantalla completa
+# al gestor de ventanas (la sesión de Arcadia no tiene uno).
+wm=""
+if command -v matchbox-window-manager >/dev/null && ! pgrep -u "$(id -u)" -x matchbox-window >/dev/null; then
+    matchbox-window-manager -use_titlebar no -use_cursor no &
+    wm=$!
+    sleep 0.5
+fi
+"$@"
+r=$?
+[ -n "$wm" ] && kill "$wm" 2>/dev/null
+exit $r

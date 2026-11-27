@@ -1,0 +1,13 @@
+[Unit]
+Description=Arcadia: botones del mando (reposo con Home)
+
+[Service]
+Environment=ARCADIA_USUARIO=@USUARIO@
+Environment=PYTHONPATH=/opt/arcadia
+ExecStart=/usr/bin/python3 -m arcadia.botones
+RuntimeDirectory=arcadia
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

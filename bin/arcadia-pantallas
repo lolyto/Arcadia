@@ -1,0 +1,6 @@
+#!/bin/sh
+# Modo televisión (como la Switch): al conectar una tele por HDMI / USB-C se apaga la pantalla de la
+# consola y la imagen (1080p o 720p, Ajustes → «Modo televisión») y el sonido pasan a la tele.
+# Lo arranca arcadia-sesion.  Uso:  arcadia-pantallas [--aplicar | --estado]
+export DISPLAY="${DISPLAY:-:0}"
+exec env PYTHONPATH=/opt/arcadia python3 -m arcadia.pantallas "$@"

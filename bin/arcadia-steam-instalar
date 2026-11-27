@@ -1,0 +1,51 @@
+#!/bin/bash
+# Instala Steam (modo juego / Big Picture) y la decodificación de video por hardware para
+# Remote Play. Ejecutar como root:  arcadia-steam-instalar
+# Al instalar se acepta el acuerdo de licencia del instalador de Steam en nombre del usuario.
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+export DEBIAN_FRONTEND=noninteractive
+AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+
+echo "== Repositorios contrib y non-free"
+for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    [ -f "$f" ] || continue
+    grep -qE '^deb .* contrib' "$f" && continue
+    cp -n "$f" "$f.antes-steam"
+    sed -i -E '/^deb(-src)? /s/ main( |$)/ main contrib non-free /; s/non-free non-free-firmware/non-free non-free-firmware/; s/  +/ /g' "$f"
+done
+for f in /etc/apt/sources.list.d/*.sources; do
+    [ -f "$f" ] || continue
+    grep -qE '^Components:.*contrib' "$f" && continue
+    cp -n "$f" "$f.antes-steam"
+    sed -i -E 's/^Components: main/Components: main contrib non-free/' "$f"
+done
+
+echo "== Arquitectura de 32 bits"
+dpkg --add-architecture i386
+apt-get update -qq
+
+echo "== Steam y drivers"
+echo "steam steam/question select I AGREE" | debconf-set-selections
+echo "steam steam/license note ''" | debconf-set-selections
+echo "steam-installer steam/question select I AGREE" | debconf-set-selections
+echo "steam-installer steam/license note ''" | debconf-set-selections
+apt-get install -y -qq steam-installer \
+    libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 mesa-vulkan-drivers mesa-vulkan-drivers:i386 \
+    i965-va-driver i965-va-driver:i386 vainfo > /tmp/steam-apt.log 2>&1 || { tail -20 /tmp/steam-apt.log; exit 1; }
+
+echo "== Modo juego (gamescope, como SteamOS)"
+apt-get install -y -qq -t trixie-backports gamescope > /tmp/gamescope-apt.log 2>&1 \
+    || apt-get install -y -qq gamescope >> /tmp/gamescope-apt.log 2>&1 \
+    || echo "  gamescope no disponible: Steam se abrirá dentro de la sesión de Arcadia"
+apt-get install -y -qq mangohud libcap2-bin >> /tmp/gamescope-apt.log 2>&1 || true
+[ -x /usr/games/gamescope ] && /usr/sbin/setcap 'CAP_SYS_NICE=eip' /usr/games/gamescope 2>/dev/null || true
+
+echo "== Biblioteca de juegos de Steam en el disco de ROMs"
+if mountpoint -q "$HOME_U/roms"; then
+    sudo -u "$USUARIO" mkdir -p "$HOME_U/roms/SteamLibrary"
+fi
+command -v steam >/dev/null || ln -sf /usr/games/steam /usr/local/bin/steam
+echo "Steam instalado. La primera vez que se abra descargará su cliente (unos minutos)."

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Compila e instala mangoapp (MangoHud) en /usr/local/bin: la superposición de rendimiento del menú
+# rápido de Steam en modo juego (fps, CPU, GPU, temperatura). Debian no lo trae en su paquete mangohud.
+# Ejecutar como root:  arcadia-mangoapp-instalar   (tarda unos minutos; descarga el código de GitHub)
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Ejecuta como root"; exit 1; }
+export DEBIAN_FRONTEND=noninteractive
+AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+echo "== Dependencias"
+apt-get install -y -qq --no-install-recommends meson ninja-build glslang-tools python3-mako pkg-config g++ \
+    libx11-dev libxkbcommon-dev libwayland-dev wayland-protocols libglfw3-dev libgl-dev libegl-dev \
+    libdbus-1-dev libvulkan-dev libxrandr-dev curl xz-utils > /tmp/mangoapp-apt.log 2>&1 \
+    || { tail -20 /tmp/mangoapp-apt.log; exit 1; }
+echo "== Compilando (como $USUARIO)"
+runuser -u "$USUARIO" -- bash -s <<'EOF'
+set -eu
+B="$HOME/.local/share/arcadia/mangohud-build"
+mkdir -p "$B" && cd "$B"
+URL=$(curl -s https://api.github.com/repos/flightlessmango/MangoHud/releases/latest \
+      | grep -o '"browser_download_url": *"[^"]*Source[^"]*\.tar\.xz"' | head -1 | sed 's/.*"\(http[^"]*\)"/\1/')
+[ -n "$URL" ] || { echo "No se encontró la versión de MangoHud"; exit 1; }
+echo "  $URL"
+curl -sL -o src.tar.xz "$URL"
+rm -rf src && mkdir src && tar xf src.tar.xz -C src --strip-components=1
+cd src
+meson setup build --buildtype=release -Dmangoapp=true -Dwith_xnvctrl=disabled -Dwith_nvml=disabled \
+    -Dinclude_doc=false -Dtests=disabled -Dmangohudctl=false > ../setup.log 2>&1 || { tail -30 ../setup.log; exit 1; }
+ninja -C build src/mangoapp > ../build.log 2>&1 || { grep error ../build.log | head -20; exit 1; }
+EOF
+HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+install -m 755 "$HOME_U/.local/share/arcadia/mangohud-build/src/build/src/mangoapp" /usr/local/bin/mangoapp
+echo "mangoapp instalado. Se usa la próxima vez que se abra Steam en modo juego."

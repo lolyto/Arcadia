@@ -1,0 +1,12 @@
+#!/bin/bash
+# Ajusta el brillo de la pantalla integrada (portátiles, Legion Go…) en porcentaje.
+# Lo usa el menú rápido de Arcadia mediante sudo:  sudo -n arcadia-brillo 60
+set -eu
+pct="${1:-}"
+[[ "$pct" =~ ^[0-9]+$ ]] || { echo "uso: arcadia-brillo <0-100>"; exit 1; }
+d=$(ls -d /sys/class/backlight/* 2>/dev/null | head -1)
+[ -n "$d" ] || { echo "esta pantalla no tiene control de brillo"; exit 2; }
+max=$(cat "$d/max_brightness")
+[ "$pct" -gt 100 ] && pct=100
+[ "$pct" -lt 5 ] && pct=5   # nunca a negro total: la pantalla quedaría inutilizable
+echo $(( max * pct / 100 )) > "$d/brightness"

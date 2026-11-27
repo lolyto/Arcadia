@@ -1,0 +1,71 @@
+#!/bin/bash
+# Pasa la conexión Wi-Fi configurada por el instalador de Debian (ifupdown, /etc/network/interfaces)
+# a NetworkManager, para poder cambiar de red desde Arcadia. Si después de la migración no hay
+# conexión, restaura la configuración anterior. Ejecutar como root.
+LOG=/var/log/arcadia-migrar-wifi.log
+exec >>"$LOG" 2>&1
+echo "=== $(date)"
+CONF=/etc/network/interfaces
+
+IF=$(awk '$1=="iface" && $4=="dhcp" {i=$2} $1=="wpa-ssid" && i {print i; exit}' "$CONF")
+if [ -z "$IF" ]; then
+    echo "No hay Wi-Fi configurado en $CONF; nada que migrar."
+    exit 0
+fi
+SSID=$(awk '$1=="wpa-ssid" {sub(/^[ \t]*wpa-ssid[ \t]+/, ""); print; exit}' "$CONF")
+PSK=$(awk '$1=="wpa-psk" {sub(/^[ \t]*wpa-psk[ \t]+/, ""); print; exit}' "$CONF")
+echo "Interfaz $IF, red '$SSID'"
+
+cp -a "$CONF" /root/interfaces.antes-arcadia
+systemctl enable --now NetworkManager
+
+nmcli connection delete id "$SSID" >/dev/null 2>&1
+if [ -n "$PSK" ]; then
+    nmcli connection add type wifi ifname "$IF" con-name "$SSID" ssid "$SSID" \
+        wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" connection.autoconnect yes \
+        wifi.cloned-mac-address permanent wifi.powersave 2
+else
+    nmcli connection add type wifi ifname "$IF" con-name "$SSID" ssid "$SSID" connection.autoconnect yes \
+        wifi.cloned-mac-address permanent wifi.powersave 2
+fi || { echo "No se pudo crear el perfil"; exit 1; }
+
+# bajar la interfaz con ifupdown ANTES de quitarla de su configuración (si no, ifdown ya no la
+# conoce y quedan corriendo su wpa_supplicant y su cliente DHCP, y NetworkManager no puede usarla)
+ifdown "$IF" 2>/dev/null
+[ -f "/run/wpa_supplicant.$IF.pid" ] && kill "$(cat "/run/wpa_supplicant.$IF.pid")" 2>/dev/null
+pkill -f "wpa_supplicant.*-i *$IF" 2>/dev/null
+command -v dhcpcd >/dev/null && dhcpcd -k "$IF" 2>/dev/null
+pkill -f "dhclient.*$IF" 2>/dev/null
+sleep 1
+
+# quitar la interfaz de ifupdown (líneas allow-hotplug/auto/iface y sus opciones)
+awk -v IF="$IF" '
+    ($1=="allow-hotplug" || $1=="auto") && $2==IF {next}
+    $1=="iface" {dentro = ($2==IF)}
+    $1!="iface" && /^[^ \t]/ {dentro=0}
+    dentro {next}
+    {print}' /root/interfaces.antes-arcadia > "$CONF"
+
+ip addr flush dev "$IF"
+systemctl restart NetworkManager
+sleep 2
+nmcli device set "$IF" managed yes
+nmcli connection up id "$SSID" ifname "$IF"
+
+for i in $(seq 40); do
+    # conectado por NetworkManager (no basta la ruta: podría venir de otro cliente DHCP)
+    if nmcli -t -f DEVICE,STATE device | grep -q "^$IF:connected$" && ip route | grep -q "^default .*dev $IF"; then
+        echo "Conectado con NetworkManager: $(ip -4 -br addr show "$IF")"
+        exit 0
+    fi
+    sleep 1
+done
+
+echo "Sin conexión: restaurando la configuración anterior"
+nmcli connection delete id "$SSID"
+cp -a /root/interfaces.antes-arcadia "$CONF"
+nmcli device set "$IF" managed no
+systemctl restart NetworkManager
+ifup "$IF"
+ip -4 -br addr show "$IF"
+exit 1
