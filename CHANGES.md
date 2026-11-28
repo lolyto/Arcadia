@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.33.3 — 2026-11-27
+- Actualizar desde GitHub: si la API de GitHub responde con el límite agotado (60 consultas por hora
+  sin cuenta, compartidas por todos los equipos de la casa), la última versión se saca de la página de
+  releases (`/releases/latest` → `/releases/tag/v…`) y se descarga de `/releases/download/…`.
+
 ## 1.33.2 — 2026-11-27
 - Versión de prueba de la actualización desde GitHub (Ajustes → Actualizar Arcadia → Buscar
   actualización en GitHub). Sin otros cambios.

@@ -57,6 +57,9 @@ def ultima():
     try:
         rel = _json(API + "/releases/latest")
     except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            # límite de consultas de la API sin cuenta (60 por hora por dirección de internet)
+            return _ultima_sin_api()
         if e.code != 404:
             raise ErrorGitHub("GitHub respondió con un error (%s)." % e.code)
         rel = None  # sin versiones publicadas
@@ -85,6 +88,30 @@ def ultima():
         raise ErrorGitHub("No se encontró la versión en el repositorio (arcadia/version.py).")
     return {"origen": "rama", "rama": rama, "version": m.group(1), "sha256": None, "tam": 0, "fecha": "",
             "notas": "", "url": "https://codeload.github.com/%s/tar.gz/refs/heads/%s" % (REPO, rama)}
+
+
+class _SinRedireccion(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def _ultima_sin_api():
+    """La última release por la página normal de GitHub (no cuenta para el límite de la API):
+    /releases/latest redirige a /releases/tag/v<versión>. Sin sha256 ni notas."""
+    abridor = urllib.request.build_opener(_SinRedireccion)
+    try:
+        abridor.open(urllib.request.Request(PAGINA + "/releases/latest", headers={"User-Agent": "arcadia"}),
+                     timeout=20)
+        destino = ""
+    except urllib.error.HTTPError as e:
+        destino = e.headers.get("Location", "") if e.code in (301, 302, 303, 307, 308) else ""
+    except OSError as e:
+        raise ErrorGitHub("No se pudo conectar con GitHub: %s" % e)
+    m = re.search(r"/releases/tag/(v?([\d.]+))$", destino)
+    if not m:
+        raise ErrorGitHub("GitHub no responde ahora (límite de consultas). Prueba en un rato.")
+    return {"origen": "release", "version": m.group(2), "sha256": None, "tam": 0, "fecha": "", "notas": "",
+            "url": "%s/releases/download/%s/arcadia.tar.gz" % (PAGINA, m.group(1))}
 
 
 def version_paquete(ruta):
