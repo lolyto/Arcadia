@@ -1,7 +1,7 @@
 """Servicio (root) que vigila los mandos para el reposo.
 
-- Mantener Home (botón Xbox/PS/Home) 2 segundos: reposo. Se pausan el juego y la interfaz
-  y se apaga la pantalla.
+- Reposo (desde el menú rápido de la interfaz): se pausan el juego y la interfaz y se apaga la
+  pantalla. Mantener Home ya no lo activa (se pulsaba sin querer).
 - En reposo, cualquier botón del mando enciende la pantalla y continúa donde estabas.
 - La interfaz pide el reposo escribiendo «reposo» en /run/arcadia/orden.
 - Reposo automático: si nadie usa mandos, teclado, ratón ni pantalla táctil durante el tiempo
@@ -110,7 +110,6 @@ class Servicio:
         self.rangos = {}        # (ruta, eje) -> (mínimo, máximo) de los ejes de los mandos
         self.t_volumen = 0.0
         self.ignorados = set()
-        self.home = {}
         self.reposo = False
         self.pausados = []
         self.cerrar_menu_ra = False
@@ -186,7 +185,6 @@ class Servicio:
 
     def quitar(self, p):
         d = self.mandos.pop(p, None)
-        self.home.pop(p, None)
         self.pulsados.pop(p, None)
         if d:
             try:
@@ -537,11 +535,6 @@ class Servicio:
         elif ev.type == E.EV_KEY and ev.value == 1:
             self.t_mas = None  # + con otro botón: es otra combinación
         if ev.type == E.EV_KEY:
-            if ev.code == E.BTN_MODE:
-                if ev.value == 1:
-                    self.home[ruta] = ahora
-                elif ev.value == 0:
-                    self.home.pop(ruta, None)
             if self.reposo and ev.value == 1 and ahora > self.ignorar_hasta:
                 self.salir_reposo()
             if ev.code == E.BTN_TR and ev.value == 1 and E.BTN_SELECT in self.pulsados.get(ruta, ()):
@@ -889,12 +882,6 @@ class Servicio:
                 except (OSError, BlockingIOError) as e:
                     if not isinstance(e, BlockingIOError):
                         self.quitar(ruta)
-            if not self.reposo:
-                for ruta, t in list(self.home.items()):
-                    if ahora - t >= MANTENER:
-                        self.home.clear()
-                        self.entrar_reposo(True)
-                        break
             self.revisar_suspension()
             self.revisar_inactividad(time.monotonic())
             if self.t_combo and ahora - self.t_combo >= MANTENER:

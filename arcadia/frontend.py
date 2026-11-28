@@ -3173,7 +3173,7 @@ class App:
                                "Biblioteca: − (Select) buscar  ·  ZL / ZR: letra anterior / siguiente\n"
                                "Home: volver al inicio\n\n"
                                "En cualquier momento\n"
-                               "Mantener Home 2 s: reposo  ·  cualquier botón: despertar\n"
+                               "Reposo: desde el menú rápido  ·  cualquier botón: despertar\n"
                                "Mantener + (Start) 1,5 s: menú rápido (volumen, brillo, Wi-Fi…)\n"
                                "Select + RB: captura de pantalla (se ven en el panel web)\n\n"
                                "Dentro de un juego\n"

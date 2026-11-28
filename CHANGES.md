@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.33.5 — 2026-11-27
+- **Mantener Home 2 s ya no entra en reposo** (a pedido). El reposo sigue en el menú rápido
+  (mantener + 1,5 s) y como reposo automático; cualquier botón sigue despertando.
+- README (Léeme) al día: MAME, PS3, actualizar desde GitHub, mandos Zikway en modo Xbox, palanca como
+  cruceta al 30 %, reposo desde el menú rápido.
+
 ## 1.33.4 — 2026-11-27
 - **GameSir T4 Nova Lite** (y otros mandos con chip Zikway): a veces arrancaba en modo Switch
   («Zikway Pro Controller», 057e:2009) en vez de modo PC: botones con la distribución de Nintendo y la

@@ -6,8 +6,10 @@ moderna, manejable con mando, teclado o pantalla táctil.
 
 - Interfaz propia (Python + pygame) con juegos recientes, biblioteca por consola, favoritos,
   carátulas, perfiles, tema oscuro/claro y sonidos.
-- Emulación con **RetroArch** y núcleos libretro, más **Ryubing** (Switch), **Fritchii** (Switch 2)
-  y **Steam**.
+- Emulación con **RetroArch** y núcleos libretro (también **MAME**), más **Ryubing** (Switch),
+  **Fritchii** (Switch 2), **RPCS3** (PS3) y **Steam**.
+- **Se actualiza sola desde GitHub** ([lolyto/Arcadia](https://github.com/lolyto/Arcadia)) desde
+  Ajustes → Actualizar Arcadia.
 - **Panel web** protegido con PIN para subir juegos, BIOS y carátulas desde el PC o el celular.
 
 Solo usa copias de juegos, BIOS y claves que tengas legalmente.
@@ -67,7 +69,7 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 - **Teclado en pantalla** (también funciona un teclado físico).
 - **Menú rápido** manteniendo + (Start) 1,5 s, **en cualquier momento** (también encima de un juego o
   del navegador, que se pausan): volumen, brillo, modo de energía (equipos con batería), Wi-Fi,
-  Bluetooth y suspender.
+  Bluetooth, reposo y suspender.
 - **Capturas de pantalla** con Select + RB; galería en la consola (icono «Capturas») y en el panel web.
 - Tema oscuro o claro, sonidos de la interfaz (se pueden apagar) y transiciones animadas.
 - Ahorra CPU y batería: sin usarla, la interfaz baja de 60 a 30 y luego a 15 cuadros por segundo.
@@ -89,8 +91,14 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 - **Imagen**: formato Normal, Estirada (16:9) o Pantalla completa (general y por juego), filtros (Automático, Televisor CRT,
   Pantalla LCD, sin filtro) y resolución 3D (nativa, 2x, 3x) para N64, Dreamcast, PSP y PS2.
 - 3DS: elegir cómo se ven las dos pantallas (general y por juego).
-- Mandos: el que usaste para elegir el juego es el jugador 1; perfiles propios para DualShock 4,
-  DualSense y el mando de la Legion Go S; la palanca funciona como cruceta en consolas sin palanca.
+- Mandos: el que usaste para elegir el juego es el jugador 1 (los demás jugadores quedan libres para
+  el siguiente mando que conectes); perfiles propios para DualShock 4, DualSense y el mando de la
+  Legion Go S; la palanca funciona como cruceta en consolas sin palanca (cuenta desde el 30 % de su
+  recorrido). Los mandos compatibles con chip Zikway (p. ej. el GameSir T4 Nova Lite) se usan siempre
+  en modo Xbox, aunque arranquen como mando de Switch.
+- PS3 (RPCS3): pantalla completa, mando configurado solo (salvo que lo cambies en RPCS3), firmware
+  instalado sin ventanas; Select + Start vuelve a Arcadia. Por SSH: `arcadia-rpcs3` (instalar o
+  actualizar) y `arcadia-rpcs3 firmware`.
 - Juegos multidisco y en CD: `.cue`, `.gdi`, `.chd`, `.m3u`… (al borrar un juego se borran también sus
   pistas).
 - Switch y Switch 2: claves y firmware se suben desde el panel (también un zip de claves); Ryubing y
@@ -130,8 +138,9 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 
 ### Sistema
 - **Wi-Fi y Bluetooth** desde Ajustes (buscar, conectar, emparejar mandos, olvidar).
-- **Reposo** (mantener Home 2 s: pausa el juego y apaga la pantalla) y **suspender**; reposo o
-  suspensión automáticos tras un tiempo sin uso. El tiempo en reposo no cuenta como jugado.
+- **Reposo** (desde el menú rápido: pausa el juego y apaga la pantalla; cualquier botón despierta) y
+  **suspender**; reposo o suspensión automáticos tras un tiempo sin uso. El tiempo en reposo no cuenta
+  como jugado.
 - Equipos con batería (Legion Go S): **modo de energía** (Ahorro, Equilibrado, Máximo; general o por
   juego), **luces RGB de las palancas**, brillo y teclas de volumen. En la Legion Go S el modo fija
   también los vatios del procesador (8 / 15 / 25 W) con el perfil de Lenovo (kernel de backports) y
@@ -142,10 +151,11 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 - **Actualizar Arcadia** desde Ajustes → Actualizar Arcadia → «Buscar actualización en GitHub»
   ([lolyto/Arcadia](https://github.com/lolyto/Arcadia): la última versión publicada en Releases con
   `arcadia.tar.gz`, o si no hay, el código de la rama principal), o subiendo `arcadia.tar.gz` al panel
-  web: la consola pide confirmación, se instala y se reinicia.
+  web: la consola pide confirmación, se instala y se reinicia. Funciona aunque se agote el límite de
+  consultas de GitHub (60 por hora sin cuenta). Si la versión nueva no logra arrancar (la interfaz se
+  cierra 3 veces seguidas), **vuelve sola a la versión anterior** y lo avisa.
   - Publicar una versión: en GitHub → Releases → «Draft a new release», etiqueta `v<versión>`
-    (la de `arcadia/version.py`) y adjuntar `dist/arcadia.tar.gz` (lo crea `build.ps1`). Si la versión nueva no logra arrancar (la interfaz se cierra 3 veces
-  seguidas), **vuelve sola a la versión anterior** y lo avisa.
+    (la de `arcadia/version.py`) y adjuntar `dist/arcadia.tar.gz` (lo crea `build.ps1`).
 - **Actualizaciones de Debian** desde Ajustes.
 - Las ROMs pueden estar en un disco aparte montado en `~/roms`.
 
@@ -154,7 +164,8 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   panel, y siempre en el icono «Panel web» y en Ajustes → Panel web y PIN (donde también se cambia;
   cambiarlo cierra la sesión de todos los navegadores). Cada navegador queda recordado tras escribirlo.
   Tras 5 intentos fallidos hay que esperar 1 minuto.
-- Subir juegos (con barra de progreso), carátulas y BIOS; ver, seleccionar y borrar juegos.
+- Subir juegos (con barra de progreso), carátulas y BIOS (el firmware de Switch y el de PS3 se
+  instalan solos al subirlos); ver, seleccionar y borrar juegos (también los de PS3 en carpeta).
 - Buscar carátulas en internet.
 - **Gestor de archivos** de la carpeta personal: subir, descargar, renombrar, mover, crear carpetas y
   borrar.
@@ -180,7 +191,7 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 | Opciones del juego | + (Start) | Tab |
 | Menú rápido | Mantener + 1,5 s | — |
 | Ir al inicio | Home | H |
-| Reposo | Mantener Home 2 s | — |
+| Reposo | Menú rápido → Reposo | — |
 | Captura de pantalla | Select + RB | — |
 | **Dentro del juego: volver a Arcadia** | **Select + Start** | Esc |
 | Dentro del juego: guardar partida | Mantener Select 2 s | — |
