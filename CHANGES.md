@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.33.4 — 2026-11-27
+- **GameSir T4 Nova Lite** (y otros mandos con chip Zikway): a veces arrancaba en modo Switch
+  («Zikway Pro Controller», 057e:2009) en vez de modo PC: botones con la distribución de Nintendo y la
+  palanca con retraso. El controlador `nintendo` de Linux le responde como una Switch y lo dejaba así;
+  una regla de udev se lo quita y el mando vuelve solo al modo Xbox 360 (3537:1040, xpad). Probado en la
+  NUC (a mano; la regla, en el próximo arranque).
+
 ## 1.33.3 — 2026-11-27
 - Actualizar desde GitHub: si la API de GitHub responde con el límite agotado (60 consultas por hora
   sin cuenta, compartidas por todos los equipos de la casa), la última versión se saca de la página de

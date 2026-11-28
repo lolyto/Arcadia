@@ -164,7 +164,7 @@ for u in arcadia-revertir.path arcadia-revertir.service; do
 done
 como mkdir -p "$HOME_U/.cache/arcadia/actualizacion"
 
-paso "Mandos integrados para Steam (hidraw)"
+paso "Mandos: integrados para Steam (hidraw) y compatibles Zikway en modo Xbox"
 cp "$ORIGEN/system/70-arcadia-mandos.rules" /etc/udev/rules.d/70-arcadia-mandos.rules
 udevadm control --reload 2>/dev/null || true
 udevadm trigger --subsystem-match=hidraw 2>/dev/null || true

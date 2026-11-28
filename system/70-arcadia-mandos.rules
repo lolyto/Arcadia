@@ -5,3 +5,10 @@
 
 # Lenovo Legion Go S (mando integrado, chip WCH 1a86:e310)
 KERNEL=="hidraw*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e310", MODE="0660", GROUP="input", TAG+="uaccess"
+
+# Mandos compatibles con chip Zikway (p. ej. el receptor 2.4G del GameSir T4 Nova Lite): arrancan
+# como mando Pro de Switch (057e:2009) y, si el equipo no les responde como una Switch, pasan solos
+# al modo Xbox 360 (3537:1040, controlador xpad). El controlador «nintendo» de Linux sí les responde y
+# los dejaba en modo Switch: botones con la distribución de Nintendo y la palanca con retraso. Se les
+# quita ese controlador en cuanto lo toman, y a los pocos segundos vuelven solos como mando de Xbox.
+ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="nintendo", ATTRS{manufacturer}=="Zikway", RUN+="/bin/sh -c 'echo %k > /sys/bus/hid/drivers/nintendo/unbind'"
