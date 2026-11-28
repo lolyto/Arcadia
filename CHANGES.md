@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.33.6 — 2026-11-27
+- **Instalación desde GitHub:** nuevo `instalar.sh` en el repositorio; en un Debian recién instalado
+  basta `wget -qO- https://raw.githubusercontent.com/lolyto/Arcadia/main/instalar.sh | bash` como
+  root (baja la última versión de Releases). README al día; `servir.ps1` queda para versiones sin
+  publicar.
+
 ## 1.33.5 — 2026-11-27
 - **Mantener Home 2 s ya no entra en reposo** (a pedido). El reposo sigue en el menú rápido
   (mantener + 1,5 s) y como reposo automático; cualquier botón sigue despertando.

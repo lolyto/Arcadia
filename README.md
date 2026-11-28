@@ -23,17 +23,20 @@ Solo usa copias de juegos, BIOS y claves que tengas legalmente.
 3. Conecta el equipo por cable de red (o configura el Wi-Fi durante la instalación).
 
 ## 2. Instalar Arcadia
-En Windows, desde esta carpeta:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-powershell -ExecutionPolicy Bypass -File .\servir.ps1
-```
-En el equipo, como root (con la IP de tu PC que muestra el script):
+En el equipo, como root (`su -`), con internet:
 ```bash
-wget -qO- http://IP-DEL-PC:8010/instalar.sh | bash
+wget -qO- https://raw.githubusercontent.com/lolyto/Arcadia/main/instalar.sh | bash
 reboot
 ```
-Sin red con el PC: copia la carpeta a un USB y ejecuta `bash install.sh` como root.
+Descarga la última versión publicada en
+[Releases](https://github.com/lolyto/Arcadia/releases/latest) y la instala.
+
+Otras formas:
+- **Desde el PC con el código** (versión en desarrollo, sin publicar): en Windows, desde esta carpeta,
+  `powershell -ExecutionPolicy Bypass -File .\servir.ps1`; en el equipo, como root,
+  `wget -qO- http://IP-DEL-PC:8010/instalar.sh | bash` y `reboot`.
+- **Sin red:** descarga `arcadia.tar.gz` de Releases, cópialo con un USB, descomprímelo
+  (`tar xzf arcadia.tar.gz`) y ejecuta `bash arcadia/install.sh` como root.
 El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 
 ## 3. Agregar juegos
