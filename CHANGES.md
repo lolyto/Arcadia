@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.33.8 — 2026-11-28
+- **Fila de Inicio con orden fijo** (a pedido): el último jugado va primero; los juegos agregados
+  entran en el 2.º lugar en orden de llegada (el último agregado queda 2.º); al jugar uno pasa al
+  primer lugar y los demás se corren un lugar sin cambiar su orden. Antes, al jugar uno de los
+  nuevos, los otros nuevos se iban al final de la fila. El orden se guarda por perfil en
+  `datos.json` («fila»); la primera vez se arma con el orden anterior. Un juego que desaparece un
+  rato (disco desconectado) vuelve a su lugar, no como nuevo.
+- La fecha de llegada de un juego ahora tiene en cuenta cuándo se copió (ctime), aunque la copia
+  conserve la fecha original del archivo (WinSCP).
+
 ## 1.33.7 — 2026-11-27
 - README con capturas de la interfaz (Inicio, Biblioteca, Biblioteca por consola, Ajustes), en
   `docs/capturas/` del repositorio.

@@ -221,18 +221,8 @@ class Inicio(Pantalla):
     def refrescar(self):
         app = self.app
         actual = self.items[self.sel] if self.sel < len(self.items) else None
-        rec = app.datos.recientes(app.juegos, 12)
-        vistos = {j.clave for j in rec}
-        resto = [j for js in app.juegos.values() for j in js if j.clave not in vistos]
-        resto.sort(key=lambda j: -j.agregado)
-        if rec:
-            # juegos agregados después de la última partida: justo detrás del último jugado
-            ultima = app.datos.historial.get(rec[0].clave, {}).get("ultima", 0)
-            nuevos = [j for j in resto if j.agregado > ultima]
-            viejos = [j for j in resto if j.agregado <= ultima]
-            lista = rec[:1] + nuevos + rec[1:] + viejos
-        else:
-            lista = resto
+        # jugado → primero; nuevos → 2.º lugar en orden de llegada (ver Datos.fila_inicio)
+        lista = app.datos.fila_inicio(app.juegos)
         self.items = lista[:12] + [None]  # None = «Ver todo»
         self.sel = 0
         if actual is not None:

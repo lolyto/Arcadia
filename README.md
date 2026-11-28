@@ -63,6 +63,9 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
 ### Interfaz
 - **Inicio**: fila de juegos jugados recientemente (y los recién agregados), perfiles arriba e iconos
   abajo: Biblioteca, Favoritos, Steam, Navegador, Capturas, Panel web, Ajustes y Apagar.
+  Orden de la fila: el último jugado va primero; los juegos que se agregan entran en el 2.º lugar en
+  el orden en que llegan (el último agregado queda 2.º y los demás se corren); al jugar uno, pasa al
+  primer lugar y el resto se corre un lugar sin cambiar su orden. Cada perfil tiene su propia fila.
 - **Barra superior**: hora (24 h o 12 h), Wi-Fi, Bluetooth y batería (en equipos que la tienen).
 - **Biblioteca** con pestañas por consola (L / R), orden por nombre o por jugados recientemente (Y),
   **búsqueda** (− / Select, con el teclado en pantalla; sin importar mayúsculas ni tildes) y **salto por

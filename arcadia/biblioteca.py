@@ -64,7 +64,8 @@ def escanear():
                 continue
             if s.id == "ps3" and es_carpeta_ps3(os.path.join(s.carpeta, n)):
                 try:
-                    juegos.append(Juego(s, n, os.stat(os.path.join(s.carpeta, n)).st_mtime, carpeta=True))
+                    st = os.stat(os.path.join(s.carpeta, n))
+                    juegos.append(Juego(s, n, max(st.st_mtime, st.st_ctime), carpeta=True))
                 except OSError:
                     pass
                 continue
@@ -77,7 +78,8 @@ def escanear():
             except OSError:
                 continue
             if stat.S_ISREG(st.st_mode):
-                juegos.append(Juego(s, n, st.st_mtime))
+                # llegada: ctime cambia al copiar aunque la copia conserve la fecha original (WinSCP)
+                juegos.append(Juego(s, n, max(st.st_mtime, st.st_ctime)))
         if juegos:
             juegos.sort(key=lambda j: j.titulo.lower())
             res[s.id] = juegos
@@ -272,14 +274,57 @@ class Datos:
         h["tiempo"] = h.get("tiempo", 0) + int(segundos)
         h["titulo"] = juego.titulo  # para las estadísticas aunque se borre la ROM
         h.pop("oculto", None)
+        fila = self.por_perfil[self.activo].get("fila")
+        if fila is not None:  # el jugado pasa al primer lugar; los demás se corren uno
+            if juego.clave in fila:
+                fila.remove(juego.clave)
+            fila.insert(0, juego.clave)
         self.guardar()
 
     def quitar_de_recientes(self, juego):
         self.sincronizar()  # partir de lo último del disco
         h = self.historial.get(juego.clave)
+        fila = self.por_perfil[self.activo].get("fila")
+        if fila is not None and juego.clave in fila:
+            fila.remove(juego.clave)
+            fila.append(juego.clave)  # al final de la fila de Inicio
         if h:
             h["oculto"] = True
+        self.guardar()
+
+    def fila_inicio(self, todos):
+        """Orden de la fila de Inicio del perfil activo, guardado en datos.json («fila»):
+        - jugar un juego lo pone primero y los demás se corren un lugar;
+        - los juegos nuevos entran en el 2.º lugar (detrás del primero), en el orden en que llegan:
+          el último agregado queda 2.º y los anteriores se corren.
+        Las claves de juegos que no están (disco desconectado, ROM borrada) se conservan en la fila
+        guardada pero no se muestran, para que al volver no cuenten como nuevos."""
+        self.sincronizar()  # partir de lo último del disco
+        idx = {j.clave: j for js in todos.values() for j in js}
+        pp = self.por_perfil[self.activo]
+        fila = pp.get("fila")
+        cambio = False
+        if not isinstance(fila, list):
+            # primera vez: el orden de antes (jugados del más reciente al más antiguo; los agregados
+            # después de la última partida, justo detrás del primero; el resto por llegada)
+            rec = self.recientes(todos, limite=len(idx))
+            vistos = {j.clave for j in rec}
+            resto = sorted((j for j in idx.values() if j.clave not in vistos), key=lambda j: -j.agregado)
+            ultima = self.historial.get(rec[0].clave, {}).get("ultima", 0) if rec else 0
+            nuevos = [j for j in resto if j.agregado > ultima]
+            viejos = [j for j in resto if j.agregado <= ultima]
+            fila = [j.clave for j in (rec[:1] + nuevos + rec[1:] + viejos)]
+            pp["fila"] = fila
+            cambio = True
+        conocidos = set(fila)
+        nuevos = sorted((j for k, j in idx.items() if k not in conocidos), key=lambda j: (j.agregado, j.clave))
+        for j in nuevos:  # del más antiguo al más nuevo: el último en llegar termina 2.º
+            primero = next((i for i, k in enumerate(fila) if k in idx), None)
+            fila.insert(0 if primero is None else primero + 1, j.clave)
+            cambio = True
+        if cambio:
             self.guardar()
+        return [idx[k] for k in fila if k in idx]
 
     def recientes(self, todos, limite=12):
         """Juegos jugados ordenados del más reciente al más antiguo."""
