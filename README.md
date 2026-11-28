@@ -14,6 +14,14 @@ moderna, manejable con mando, teclado o pantalla táctil.
 
 Solo usa copias de juegos, BIOS y claves que tengas legalmente.
 
+## Capturas
+| | |
+|---|---|
+| ![Inicio](docs/capturas/inicio.jpg) | ![Biblioteca](docs/capturas/biblioteca.jpg) |
+| Inicio: juegos recientes y accesos | Biblioteca: todos los juegos, con carátulas |
+| ![Biblioteca de Dreamcast](docs/capturas/biblioteca-dreamcast.jpg) | ![Ajustes](docs/capturas/ajustes.jpg) |
+| Biblioteca por consola (L / R) | Ajustes |
+
 ---
 
 ## 1. Instalar Debian

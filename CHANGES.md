@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.33.7 — 2026-11-27
+- README con capturas de la interfaz (Inicio, Biblioteca, Biblioteca por consola, Ajustes), en
+  `docs/capturas/` del repositorio.
+
 ## 1.33.6 — 2026-11-27
 - **Instalación desde GitHub:** nuevo `instalar.sh` en el repositorio; en un Debian recién instalado
   basta `wget -qO- https://raw.githubusercontent.com/lolyto/Arcadia/main/instalar.sh | bash` como
