@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.34.1 — 2026-11-29
+- Steam: **Skyrim también se abre directo** por defecto (en 1.34.0 venía con «Interfaz de Steam» y por
+  eso seguía abriéndose como antes). Todos los juegos de Steam abren directo; si el mando no responde
+  en alguno, se cambia en sus opciones (+ → «Abrir con: Interfaz de Steam»).
+
 ## 1.34.0 — 2026-11-29
 - **Juegos de Steam: vuelven a abrirse directo** (a pedido), como antes de 1.30.1: Steam oculto
   (`-silent`) dentro de la sesión de Arcadia, sin cerrar la interfaz ni pasar por gamescope ni por la

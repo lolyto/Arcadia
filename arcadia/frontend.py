@@ -29,9 +29,9 @@ from .version import VERSION
 
 SALIR_TERMINAL = 42
 MODO_JUEGO_STEAM = 43  # arcadia-sesion cierra la sesión gráfica y el .bash_profile abre Steam en gamescope
-# juegos de Steam que por defecto se abren con la interfaz de Steam (sin ella el mando no les llega):
-# Skyrim (LE y Special Edition). Cada uno se puede cambiar en sus opciones.
-STEAM_CON_INTERFAZ = {"72850", "489830"}
+# juegos de Steam que por defecto se abren con la interfaz de Steam en vez de directo (ninguno, a pedido:
+# todos directo; cada uno se puede cambiar en sus opciones)
+STEAM_CON_INTERFAZ = set()
 BASE_W, BASE_H = 1920, 1080
 
 TEMAS = {

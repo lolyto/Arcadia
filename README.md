@@ -138,8 +138,7 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   **directo**, sin pasar por la interfaz de Steam (Steam corre oculto en segundo plano), y al
   cerrarlos se vuelve a Arcadia. Si en algún juego el mando no responde así (p. ej. Skyrim, que
   necesita Steam Input), en sus opciones (+) elige «Abrir con: Interfaz de Steam»: se abre en el modo
-  juego de Steam (más lento; su interfaz se ve unos segundos mientras arranca). Skyrim ya viene así.
-- Legion Go S: los **botones Legion** funcionan en Steam (izquierdo = botón Steam, derecho = menú de
+  juego de Steam (más lento; su interfaz se ve unos segundos mientras arranca).- Legion Go S: los **botones Legion** funcionan en Steam (izquierdo = botón Steam, derecho = menú de
   acceso rápido «…»).
 - Instalar Steam: `sudo arcadia-steam-instalar` (por SSH). Superposición de rendimiento del menú
   rápido de Steam (fps, CPU, GPU): `sudo arcadia-mangoapp-instalar`.
