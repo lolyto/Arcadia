@@ -138,7 +138,8 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   para mando (`steam -gamepadui`) dentro de Arcadia.
 - Los **juegos instalados en Steam aparecen en la biblioteca de Arcadia** con su carátula; se abren
   **directo**, sin pasar por la interfaz de Steam (Steam corre oculto en segundo plano), y al
-  cerrarlos se vuelve a Arcadia. Si en algún juego el mando no responde así (p. ej. Skyrim, que
+  cerrarlos se vuelve a Arcadia. Arcadia activa Steam Input para mandos Xbox y genéricos (como en el
+  modo juego) para que el mando le llegue a juegos que solo leen XInput (Skyrim). Si en algún juego el mando no responde así (p. ej. Skyrim, que
   necesita Steam Input), en sus opciones (+) elige «Abrir con: Interfaz de Steam»: se abre en el modo
   juego de Steam (más lento; su interfaz se ve unos segundos mientras arranca).- Legion Go S: los **botones Legion** funcionan en Steam (izquierdo = botón Steam, derecho = menú de
   acceso rápido «…»).

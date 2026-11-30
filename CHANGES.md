@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.35.1 — 2026-11-29
+- **Steam directo: el mando no llegaba al juego** (Skyrim). Causa: en modo escritorio Steam deja sin
+  Steam Input a los mandos genéricos (el de la Legion Go S lo es) y a los Xbox, y les aplica una
+  configuración vacía (`controller_base/empty.vdf`); en el modo juego venían activados (por eso ahí sí
+  funcionaba). Arcadia ahora activa Steam Input para mandos Xbox y genéricos
+  (`SteamController_XBoxSupport` / `SteamController_GenericGamepadSupport` en `localconfig.vdf`) antes de
+  abrir Steam, con Steam cerrado. Comprobado en la Legion: con la opción de mandos genéricos, la máscara de mandos de
+  Steam pasa de 1000 a 1004 (Steam Input activo para el mando integrado).
+
 ## 1.35.0 — 2026-11-29
 - **Panel web: discos .chd de MAME** (a pedido). Cada juego de MAME tiene un botón «CHD» que sube los
   .chd elegidos a la carpeta del juego (`roms/mame/<nombre del zip>/`), donde los busca MAME. La lista

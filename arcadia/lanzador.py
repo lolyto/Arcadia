@@ -310,6 +310,8 @@ def lanzar_steam(juego):
         raise ErrorLanzar("Steam no está instalado. Ejecuta 'sudo arcadia-steam-instalar' por SSH.")
     if not os.path.isfile(juego.ruta):
         raise ErrorLanzar("El juego ya no está instalado en Steam.")
+    if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "steam"], stdout=subprocess.DEVNULL).returncode:
+        steam.activar_steam_input()  # con Steam cerrado: si no, el mando no le llega al juego (Skyrim)
     try:
         p = subprocess.Popen([STEAM, "steam://rungameid/%s" % juego.appid])
     except OSError as e:

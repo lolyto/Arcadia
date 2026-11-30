@@ -49,6 +49,38 @@ def raices():
     return res
 
 
+STEAM_INPUT = ("SteamController_XBoxSupport", "SteamController_GenericGamepadSupport")
+
+
+def activar_steam_input():
+    """Steam Input para mandos Xbox y genéricos (el de la Legion Go S lo es), como en el modo juego.
+    En modo escritorio Steam los deja sin Steam Input y les aplica una configuración vacía: juegos que
+    solo leen XInput (Skyrim) no reciben el mando. Se guarda en localconfig.vdf de cada cuenta (Steam lo
+    lee al arrancar y lo conserva); llamar con Steam cerrado, porque al salir reescribe el archivo."""
+    cambiados = 0
+    for raiz in raices():
+        for lc in glob.glob(os.path.join(raiz, "userdata", "*", "config", "localconfig.vdf")):
+            t = _leer(lc)
+            if not t or "UserLocalConfigStore" not in t:
+                continue
+            nuevo = t
+            for k in STEAM_INPUT:
+                if re.search(r'"%s"\s*"[^"]*"' % k, nuevo):
+                    nuevo = re.sub(r'("%s"\s*)"[^"]*"' % k, r'\1"1"', nuevo)
+                else:
+                    nuevo = re.sub(r'("UserLocalConfigStore"\s*\{\n)', r'\1\t"%s"\t\t"1"\n' % k, nuevo, count=1)
+            if nuevo != t:
+                try:
+                    tmp = lc + ".arcadia"
+                    with open(tmp, "w", encoding="utf-8") as f:
+                        f.write(nuevo)
+                    os.replace(tmp, lc)
+                    cambiados += 1
+                except OSError:
+                    pass
+    return cambiados
+
+
 def carpetas_steamapps():
     """Carpetas steamapps de todas las bibliotecas (la principal y las de otros discos)."""
     vistas, res = set(), []
