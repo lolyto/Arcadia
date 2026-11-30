@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.34.0 — 2026-11-29
+- **Juegos de Steam: vuelven a abrirse directo** (a pedido), como antes de 1.30.1: Steam oculto
+  (`-silent`) dentro de la sesión de Arcadia, sin cerrar la interfaz ni pasar por gamescope ni por la
+  interfaz de Steam; bastante más rápido.
+- Nueva opción por juego (+ → «Abrir con»): **Directo (rápido)** o **Interfaz de Steam** (el modo
+  juego de 1.30.7), para juegos en los que el mando no responde en modo directo porque necesitan
+  Steam Input. Skyrim (LE y Special Edition) viene con «Interfaz de Steam» por defecto; el resto, directo.
+- Modo directo: un paso de Steam de menos de 20 s ya no se toma como el juego (antes cerraba Steam y
+  el juego no llegaba a abrirse); mismo arreglo que tenía el modo juego desde 1.30.3.
+
 ## 1.33.8 — 2026-11-28
 - **Fila de Inicio con orden fijo** (a pedido): el último jugado va primero; los juegos agregados
   entran en el 2.º lugar en orden de llegada (el último agregado queda 2.º); al jugar uno pasa al

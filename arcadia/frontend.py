@@ -29,6 +29,9 @@ from .version import VERSION
 
 SALIR_TERMINAL = 42
 MODO_JUEGO_STEAM = 43  # arcadia-sesion cierra la sesión gráfica y el .bash_profile abre Steam en gamescope
+# juegos de Steam que por defecto se abren con la interfaz de Steam (sin ella el mando no les llega):
+# Skyrim (LE y Special Edition). Cada uno se puede cambiar en sus opciones.
+STEAM_CON_INTERFAZ = {"72850", "489830"}
 BASE_W, BASE_H = 1920, 1080
 
 TEMAS = {
@@ -2768,7 +2771,19 @@ class App:
         ops.append(("Quitar de favoritos" if self.datos.es_favorito(juego) else "Agregar a favoritos",
                     lambda: self.alternar_favorito(juego)))
         if juego.sistema.id == "steam":
-            msg = "Steam  ·  se abre en Steam y al cerrar el juego vuelves a Arcadia"
+            msg = "Steam  ·  al cerrar el juego vuelves a Arcadia"
+            if lanzador.modo_juego_disponible():
+                interfaz = self.steam_con_interfaz(juego)
+
+                def cambiar_modo_steam():
+                    self.datos.ajustes.setdefault("steam_interfaz", {})[juego.clave] = not interfaz
+                    self.datos.guardar()
+                    self.aviso("Se abrirá " + ("con la interfaz de Steam" if not interfaz else "directo"))
+                    self.opciones_juego(juego)
+                ops.append(("Abrir con: " + ("Interfaz de Steam" if interfaz else "Directo (rápido)"),
+                            cambiar_modo_steam))
+                msg += ("\nInterfaz de Steam: más lento, para juegos en los que el mando no responde"
+                        " en modo directo (p. ej. Skyrim).")
         else:
             if juego.sistema.programa != "rpcs3":  # RPCS3: lo ajusta el propio juego (16:9 o 4:3)
                 ops.append(("Pantalla: " + video.NOMBRES_FORMATO[self.formato_de(juego)] + "  ›",
@@ -2848,6 +2863,14 @@ class App:
             self.aviso("Juego borrado")
         self.dialogo = Dialogo(self, "¿Borrar «%s»?" % juego.titulo, [("Borrar", si), ("Cancelar", None)],
                                "Se borra el archivo del juego y su carátula. Las partidas guardadas no se tocan.")
+
+    def steam_con_interfaz(self, juego):
+        """Juego de Steam marcado para abrirse con la interfaz de Steam (gamescope) en vez de directo.
+        Por defecto directo, salvo los juegos que se sabe que necesitan Steam Input para el mando."""
+        elegido = self.datos.ajustes.get("steam_interfaz", {}).get(juego.clave)
+        if elegido is None:
+            return getattr(juego, "appid", None) in STEAM_CON_INTERFAZ
+        return bool(elegido)
 
     def energia_de(self, juego):
         """Modo de energía del juego: el elegido para él o, si no, el general de Ajustes (Switch y
@@ -3595,11 +3618,13 @@ class App:
                 break
             reloj.tick(60)
         error, dur = None, 0
-        if juego.sistema.id == "steam" and lanzador.modo_juego_disponible() and os.path.isfile(juego.ruta):
-            # Steam en modo juego (gamescope, con su interfaz): es la única forma en que Steam Input le
-            # pasa el mando al juego (con Steam oculto, -silent, el mando quedaba como ratón de escritorio).
-            # La interfaz se cierra; al cerrar el juego se vuelve a Arcadia y la partida se registra al
-            # arrancar (modo_juego.pendiente)
+        if (juego.sistema.id == "steam" and self.steam_con_interfaz(juego)
+                and lanzador.modo_juego_disponible() and os.path.isfile(juego.ruta)):
+            # Opción del juego «Interfaz de Steam» (gamescope, con la interfaz de Steam): la única forma en
+            # que Steam Input le pasa el mando a juegos que lo necesitan (Skyrim; con Steam oculto el mando
+            # quedaba como ratón de escritorio). Por defecto se abre directo (lanzar_steam), mucho más
+            # rápido. La interfaz se cierra; al cerrar el juego se vuelve a Arcadia y la partida se
+            # registra al arrancar (modo_juego.pendiente)
             self.orden_botones("energia:" + self.energia_de(juego))
             modo_juego.pedir(juego.appid)
             self.datos.guardar()

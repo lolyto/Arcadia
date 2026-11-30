@@ -135,8 +135,10 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   «Cambiar a escritorio», o Select + Start 2 s. Sin gamescope instalado, se abre la interfaz de Steam
   para mando (`steam -gamepadui`) dentro de Arcadia.
 - Los **juegos instalados en Steam aparecen en la biblioteca de Arcadia** con su carátula; se abren
-  directamente en el modo juego de Steam (su interfaz se ve unos segundos mientras arranca; así el
-  mando funciona en el juego) y al cerrarlos se vuelve a Arcadia.
+  **directo**, sin pasar por la interfaz de Steam (Steam corre oculto en segundo plano), y al
+  cerrarlos se vuelve a Arcadia. Si en algún juego el mando no responde así (p. ej. Skyrim, que
+  necesita Steam Input), en sus opciones (+) elige «Abrir con: Interfaz de Steam»: se abre en el modo
+  juego de Steam (más lento; su interfaz se ve unos segundos mientras arranca). Skyrim ya viene así.
 - Legion Go S: los **botones Legion** funcionan en Steam (izquierdo = botón Steam, derecho = menú de
   acceso rápido «…»).
 - Instalar Steam: `sudo arcadia-steam-instalar` (por SSH). Superposición de rendimiento del menú

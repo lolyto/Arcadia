@@ -326,6 +326,11 @@ def lanzar_steam(juego):
             visto = ahora
         elif t_ini is not None and ahora - visto > 6:
             # el juego terminó (con margen por si se reinicia, p. ej. tras un lanzador)
+            if visto - t_ini < 20:
+                # algo de Steam de pocos segundos, no el juego: seguir esperando con Steam abierto
+                t_ini = visto = None
+                time.sleep(1)
+                continue
             jugado += max(0.0, visto - t_ini - max(0.0, _reposo_total() - reposo_ini))
             t_ini = None
             _cerrar_steam(p)
