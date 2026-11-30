@@ -210,6 +210,22 @@ class Buscador:
 BUSCADOR = None
 
 
+def carpeta_chd(archivo):
+    """MAME busca los discos (.chd) de un juego en una carpeta con el nombre de su .zip:
+    roms/mame/kinst.zip → roms/mame/kinst/*.chd"""
+    return os.path.join(POR_ID["mame"].carpeta, os.path.splitext(archivo)[0])
+
+
+def chds_de(archivo):
+    """[(nombre, tamaño)] de los .chd de un juego de MAME."""
+    c = carpeta_chd(archivo)
+    try:
+        return sorted((n, os.path.getsize(os.path.join(c, n))) for n in os.listdir(c)
+                      if n.lower().endswith(".chd") and os.path.isfile(os.path.join(c, n)))
+    except OSError:
+        return []
+
+
 def archivos_asociados(ruta):
     """Archivos que forman parte del mismo juego: pistas de un .cue/.gdi/.ccd o discos de un .m3u."""
     ext = os.path.splitext(ruta)[1].lower()
@@ -325,8 +341,10 @@ def estado():
                 tam = os.path.getsize(j.ruta)
             except OSError:
                 tam = 0
+            chd = chds_de(j.archivo) if s.id == "mame" else []
             lista.append({"archivo": j.archivo, "titulo": j.titulo, "tags": j.tags,
-                          "tam": tam, "portada": bool(j.portada)})
+                          "tam": tam + sum(t for _, t in chd), "portada": bool(j.portada),
+                          "chd": [n for n, _ in chd]})
         sistemas.append({
             "id": s.id, "nombre": s.nombre, "fabricante": s.fabricante, "anio": s.anio,
             "color": "#%02x%02x%02x" % s.color,
@@ -450,6 +468,17 @@ class Manejador(BaseHTTPRequestHandler):
                 return None, "Consola desconocida"
             if ext in IMAGENES:
                 ruta = os.path.join(s.carpeta_media, nombre)
+            elif s.id == "mame" and ext == ".chd":
+                # disco de un juego de MAME: a la carpeta del juego (botón «CHD» del juego en el panel,
+                # o un .chd con el mismo nombre que el .zip del juego)
+                juego = nombre_seguro(q.get("juego", [""])[0])
+                if not juego:
+                    stem = os.path.splitext(nombre)[0]
+                    juego = next((stem + e for e in s.exts if os.path.isfile(os.path.join(s.carpeta, stem + e))), None)
+                if not juego or not os.path.isfile(os.path.join(s.carpeta, juego)):
+                    return None, ("«%s»: los .chd de MAME van en la carpeta de su juego. Sube primero el "
+                                  ".zip del juego y luego usa su botón «CHD» en la lista." % nombre)
+                ruta = os.path.join(carpeta_chd(juego), nombre)
             elif ext in s.exts or ext in AUXILIARES:
                 ruta = os.path.join(s.carpeta, nombre)
             else:
@@ -746,6 +775,11 @@ class Manejador(BaseHTTPRequestHandler):
                 os.remove(a)
             except OSError:
                 pass
+        if q.get("destino", ["roms"])[0] == "roms" and q.get("sistema", [""])[0] == "mame" \
+                and os.path.splitext(ruta)[1].lower() != ".chd":
+            c = carpeta_chd(os.path.basename(ruta))  # sus discos .chd
+            if os.path.isdir(c) and not os.path.islink(c):
+                shutil.rmtree(c, ignore_errors=True)
         # al borrar un juego se borra también su carátula
         if q.get("destino", ["roms"])[0] == "roms" and os.path.splitext(ruta)[1].lower() not in IMAGENES:
             s = POR_ID[q["sistema"][0]]
@@ -908,7 +942,9 @@ async function cargar(){
      <label class="check"><input type="checkbox" ${marcados.has(k)?"checked":""} data-k="${esc(k)}" onchange="marcar(this)"></label>
      <div class="tapa" style="background-color:${s.color};${j.portada?`background-image:url('/api/portada?sistema=${s.id}&archivo=${encodeURIComponent(j.archivo).replace(/'/g,"%27")}&t=${tapaT}')`:""}">${j.portada?"":esc(j.titulo)}</div>
      <div class="pie"><span title="${esc(j.archivo)}">${esc(j.archivo)}</span><span>${fmt(j.tam)}</span>
+     ${j.chd&&j.chd.length?`<span class="ayuda" title="${esc(j.chd.join("\n"))}">${j.chd.length} disco${j.chd.length==1?"":"s"} CHD</span>`:""}
      <div class="acc"><button onclick="subirTapa('${s.id}',this)" data-a="${esc(j.archivo)}">Carátula</button>
+     ${s.id=="mame"?`<button onclick="subirChd(this)" data-a="${esc(j.archivo)}" title="Discos .chd del juego (van en roms/mame/&lt;juego&gt;/)">CHD</button>`:""}
      <button class="peligro" onclick="borrar('${s.id}',this)" data-a="${esc(j.archivo)}">Borrar</button></div></div></div>`}).join("")}</div></details>`).join("")||'<div class="ayuda">Aún no hay juegos.</div>';
   document.querySelectorAll(".sis").forEach(d=>d.ontoggle=()=>{d.open?cerrados.delete(d.dataset.id):cerrados.add(d.dataset.id)});
   const existentes=new Set(E.sistemas.flatMap(s=>s.juegos.map(j=>s.id+"|"+j.archivo)));
@@ -946,7 +982,7 @@ async function borrarMarcados(){const n=marcados.size;if(!n||!confirm("¿Borrar 
     const r=await fetch("/api/borrar?"+new URLSearchParams({destino:"roms",sistema:k.slice(0,i),nombre:k.slice(i+1)}),{method:"DELETE"});
     if(r.ok||r.status==404)marcados.delete(k);else mal++;}
   if(mal)alert(mal+" no se pudieron borrar");cargar();}
-function mostrarFormatos(){const s=E.sistemas.find(x=>x.id==$("#sistema").value);if(s)$("#formatos").textContent="Formatos: "+s.exts.join(", ")+(s.nucleo_ok?"":"  ·  ¡falta el núcleo "+s.nucleo+"!");}
+function mostrarFormatos(){const s=E.sistemas.find(x=>x.id==$("#sistema").value);if(s)$("#formatos").textContent="Formatos: "+s.exts.join(", ")+(s.id=="mame"?"  ·  discos .chd: botón «CHD» del juego en la lista (o con el mismo nombre que el .zip)":"")+(s.nucleo_ok?"":"  ·  ¡falta el núcleo "+s.nucleo+"!");}
 $("#sistema").onchange=mostrarFormatos;
 function subir(archivo,params,cola){
   return new Promise(res=>{
@@ -983,6 +1019,8 @@ async function borrar(sid,b){const a=b.dataset.a;if(!confirm("¿Borrar "+a+"?"))
 function subirTapa(sid,b){const a=b.dataset.a,inp=document.createElement("input");inp.type="file";inp.accept="image/png,image/jpeg,image/webp";
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;let ext=f.name.split(".").pop().toLowerCase();if(ext=="jpeg")ext="jpg";
     const nombre=a.replace(/\.[^.]+$/,"")+"."+ext;await subir(new File([f],nombre,{type:f.type}),{destino:"roms",sistema:sid},$("#colaRoms"));tapaT=Date.now();cargar();};inp.click();}
+function subirChd(b){const a=b.dataset.a,inp=document.createElement("input");inp.type="file";inp.accept=".chd";inp.multiple=true;
+  inp.onchange=()=>subirVarios([...inp.files],{destino:"roms",sistema:"mame",juego:a},$("#colaRoms"));inp.click();}
 let carpeta="";
 const unir=(a,b)=>a?a+"/"+b:b;
 async function abrirCarpeta(r){carpeta=r;const x=await fetch("/api/archivos?"+new URLSearchParams({ruta:r}));

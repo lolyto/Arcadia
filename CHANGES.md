@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.35.0 — 2026-11-29
+- **Panel web: discos .chd de MAME** (a pedido). Cada juego de MAME tiene un botón «CHD» que sube los
+  .chd elegidos a la carpeta del juego (`roms/mame/<nombre del zip>/`), donde los busca MAME. La lista
+  muestra cuántos discos tiene cada juego (y los suma al tamaño). Un .chd con el mismo nombre que el
+  .zip (kinst.chd → kinst.zip) también se puede soltar en la zona de subida; si no corresponde a
+  ningún juego, el panel explica dónde va. Borrar el juego borra también sus .chd.
+
 ## 1.34.1 — 2026-11-29
 - Steam: **Skyrim también se abre directo** por defecto (en 1.34.0 venía con «Interfaz de Steam» y por
   eso seguía abriéndose como antes). Todos los juegos de Steam abren directo; si el mando no responde

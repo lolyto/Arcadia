@@ -94,7 +94,9 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   Nintendo DS, Master System, Mega Drive / Genesis, Game Gear, Mega-CD, 32X, Dreamcast, PlayStation,
   PSP, PC Engine / TurboGrafx-16, Atari 2600, Atari 7800, Atari Lynx, Neo Geo Pocket, WonderSwan,
   MSX, MSX2, Arcade (FinalBurn Neo) y Arcade (MAME, núcleo MAME actual: ROMs en `roms/mame` del
-  romset de MAME de la misma versión que el núcleo; las BIOS .zip van en la misma carpeta).
+  romset de MAME de la misma versión que el núcleo; las BIOS .zip van en la misma carpeta). Los discos
+  **.chd** de un juego van en una carpeta con el nombre de su .zip: `roms/mame/kinst.zip` →
+  `roms/mame/kinst/*.chd` (con el nombre original del .chd); desde el panel, botón «CHD» del juego.
 - **Experimentales** (exigentes para equipos modestos): PlayStation 2 (PCSX2), Nintendo 3DS (Citra),
   **Nintendo Switch** (Ryubing), **Nintendo Switch 2** (Fritchii) y **PlayStation 3** (RPCS3: se
   instala desde Ajustes → RPCS3; juegos `.iso` o en carpeta en `roms/ps3`; el firmware `PS3UPDAT.PUP`
@@ -181,6 +183,9 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   Tras 5 intentos fallidos hay que esperar 1 minuto.
 - Subir juegos (con barra de progreso), carátulas y BIOS (el firmware de Switch y el de PS3 se
   instalan solos al subirlos); ver, seleccionar y borrar juegos (también los de PS3 en carpeta).
+- MAME: botón **«CHD»** en cada juego para subir sus discos .chd a su carpeta (`roms/mame/<juego>/`);
+  la lista muestra cuántos tiene. Un .chd con el mismo nombre que el .zip también se puede soltar en
+  la zona de subida. Al borrar el juego se borran también sus .chd.
 - Buscar carátulas en internet.
 - **Gestor de archivos** de la carpeta personal: subir, descargar, renombrar, mover, crear carpetas y
   borrar.
