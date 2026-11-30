@@ -326,6 +326,8 @@ def lanzar_steam(juego):
             if t_ini is None:
                 t_ini, reposo_ini = ahora, _reposo_total()
             visto = ahora
+            if ahora - t_ini < 90:
+                _foco_al_juego()
         elif t_ini is not None and ahora - visto > 6:
             # el juego terminó (con margen por si se reinicia, p. ej. tras un lanzador)
             if visto - t_ini < 20:
@@ -341,6 +343,69 @@ def lanzar_steam(juego):
     if t_ini is not None:  # se cerró Steam con el juego abierto
         jugado += max(0.0, time.time() - t_ini - max(0.0, _reposo_total() - reposo_ini))
     return jugado
+
+
+def _foco_al_juego():
+    """Si la ventana de Steam tiene el foco, se lo pasa a la ventana del juego (la de más arriba que no
+    sea de Steam ni de Arcadia). Steam abre su ventana aunque vaya con -silent y matchbox le da el foco:
+    el juego queda delante pero sin foco, y juegos como Skyrim ignoran el mando."""
+    try:
+        from Xlib import X, display
+    except ImportError:
+        return
+    try:
+        d = display.Display()
+    except Exception:
+        return
+    try:
+        raiz = d.screen().root
+        lista = raiz.get_full_property(d.intern_atom("_NET_CLIENT_LIST_STACKING"), X.AnyPropertyType)
+        if not lista:
+            return
+        clientes = list(lista.value)
+        pid_atom = d.intern_atom("_NET_WM_PID")
+
+        def es_steam(w):
+            try:
+                clase = w.get_wm_class() or ()
+            except Exception:
+                return False
+            return any(c.lower() in ("steam", "steamwebhelper") for c in clase)
+
+        # ¿quién tiene el foco? La primera ventana con WM_CLASS subiendo desde la enfocada (a veces es
+        # una ventana interna de Steam sin clase, o nadie): si es de Steam o no se sabe, pasarlo al juego
+        w = d.get_input_focus().focus
+        while not isinstance(w, int) and w.id != raiz.id:
+            try:
+                clase = w.get_wm_class()
+            except Exception:
+                clase = None
+            if clase:
+                if not es_steam(w):
+                    return  # ya lo tiene el juego (u otra ventana que no es de Steam)
+                break
+            padre = w.query_tree().parent
+            if not padre or padre.id == w.id:
+                break
+            w = padre
+        for wid in reversed(clientes):  # de arriba hacia abajo
+            v = d.create_resource_object("window", wid)
+            try:
+                if v.get_attributes().map_state != X.IsViewable or es_steam(v):
+                    continue
+                pid = v.get_full_property(pid_atom, X.AnyPropertyType)
+                if pid and pid.value[0] == os.getpid():
+                    continue
+            except Exception:
+                continue
+            v.configure(stack_mode=X.Above)
+            v.set_input_focus(X.RevertToParent, X.CurrentTime)
+            d.sync()
+            return
+    except Exception:
+        pass
+    finally:
+        d.close()
 
 
 def _cerrar_steam(p):

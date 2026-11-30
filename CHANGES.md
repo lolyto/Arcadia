@@ -8,6 +8,11 @@
   (`SteamController_XBoxSupport` / `SteamController_GenericGamepadSupport` en `localconfig.vdf`) antes de
   abrir Steam, con Steam cerrado. Comprobado en la Legion: con la opción de mandos genéricos, la máscara de mandos de
   Steam pasa de 1000 a 1004 (Steam Input activo para el mando integrado).
+- **Steam directo: el juego quedaba sin foco.** Aunque va con `-silent`, Steam abre su ventana y el
+  gestor de ventanas (matchbox) le da el foco: el juego se ve delante pero las teclas y el mando van a
+  Steam, y Skyrim los ignora. Durante el primer minuto y medio de juego, si el foco lo tiene Steam (o
+  nadie), Arcadia se lo pasa a la ventana del juego. Comprobado en la Legion con Skyrim: los mandos
+  virtuales de Steam (28de:11ff) llegan a Proton y el foco queda en «Skyrim Special Edition».
 
 ## 1.35.0 — 2026-11-29
 - **Panel web: discos .chd de MAME** (a pedido). Cada juego de MAME tiene un botón «CHD» que sube los
