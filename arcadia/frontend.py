@@ -1502,6 +1502,10 @@ class Ajustes(PantallaLista):
             dict(clave="rpcs3", texto="RPCS3 (emulador de PS3)",
                  detalle=(rpcs3.version_instalada() or "Instalado") + "  ›" if rpcs3.instalado()
                  else "No instalado  ›", accion=app.menu_rpcs3),
+            dict(clave="hookshot", texto="Hookshot (Ocarina of Time de Switch 2)",
+                 detalle=("Armando el juego…  ›" if hookshot.armando()
+                          else (hookshot.version_instalada() or "Instalado") + "  ›" if hookshot.instalado()
+                          else "No instalado  ›"), accion=app.menu_hookshot),
             dict(clave="caratulas", texto="Buscar carátulas en internet", accion=app.buscar_caratulas),
             dict(clave="rescan", texto="Volver a buscar juegos", accion=self.rescan),
             dict(titulo=True, texto="Sistema"),
@@ -2792,7 +2796,7 @@ class App:
                 ops.append(("Pantallas: " + video.NOMBRES_PANTALLAS_3DS[self.pantallas_de(juego)] + "  ›",
                             lambda: self.elegir_pantallas_3ds(juego)))
             msg = juego.sistema.nombre + ("  ·  " + juego.tags if juego.tags else "") + "\n" + juego.archivo
-        if hookshot.es_juego(juego) and hookshot.listo():
+        if hookshot.es_juego(juego) and (hookshot.listo() or hookshot.armando()):
             motores = {"hookshot": "Hookshot (nativo)", "fritchii": "Fritchii (emulador)"}
             actual = self.datos.ajustes.get("motor_juego", {}).get(juego.clave, "hookshot")
 
@@ -3368,6 +3372,73 @@ class App:
             self.aviso("Firmware de PS3 instalado")
         self.tarea("Instalando el firmware de PS3…", lambda: rpcs3.instalar_firmware(self._progreso_tarea), listo)
 
+    # ---- Hookshot (Ocarina of Time de Switch 2) ----
+    def menu_hookshot(self):
+        """Ajustes → Hookshot: buscar la última versión estable, ver cómo va el armado del juego."""
+        v = hookshot.version_instalada() if hookshot.instalado() else None
+        est = hookshot.estado_armado()
+        if est and est["en_curso"]:
+            mins = max(0, int(time.time() - est["inicio"]) // 60)
+            self.dialogo = Dialogo(
+                self, "Armando Ocarina of Time", [("Actualizar estado", self.menu_hookshot), ("Cerrar", None)],
+                "Hookshot %s vuelve a compilar el juego y a preparar los shaders: puede tardar varias horas. "
+                "Mientras tanto el juego no se abre y la consola no se suspende sola; déjala enchufada. "
+                "Lleva %d h %02d min.\nÚltimo paso: %s"
+                % (est["version"] or "", mins // 60, mins % 60, est["linea"] or "…"))
+            return
+        ops = [("Buscar actualización" if v else "Instalar Hookshot", self.buscar_hookshot)]
+        if v and not hookshot.listo() and (os.path.isfile(os.path.join(hookshot.JUEGO, "image.bin"))
+                                           or hookshot.nup()):
+            ops.append(("Armar el juego", self.armar_hookshot))
+        ops.append(("Cancelar", None))
+        if hookshot.listo():
+            juego = "El juego está armado y listo."
+        elif est and not est["ok"]:
+            juego = "El último armado falló: %s" % (est["linea"] or "sin detalles") + \
+                    " (registro en ~/.local/share/arcadia/hookshot/armado.log)."
+        elif hookshot.nup():
+            juego = "El juego todavía no está armado."
+        else:
+            juego = "Falta el .nup de Ocarina of Time (actualización v131072) en roms/switch2."
+        msg = ("Port nativo de Ocarina of Time de Switch 2. Instalado: %s. " % v if v
+               else "Port nativo de Ocarina of Time de Switch 2. Todavía no está instalado. ")
+        self.dialogo = Dialogo(self, "Hookshot", ops,
+                               msg + juego + " Solo se instalan versiones estables. Al actualizar se vuelve a "
+                               "armar el juego (varias horas); se conservan partidas, opciones e idioma.")
+
+    def buscar_hookshot(self):
+        def listo(info):
+            actual = hookshot.version_instalada() if hookshot.instalado() else None
+            if not hookshot.hay_actualizacion(info):
+                self.aviso("Hookshot está al día (%s)" % actual)
+                return
+            tam = " · %d MB" % (info["tam"] >> 20) if info.get("tam") else ""
+            self.dialogo = Dialogo(
+                self, "Hookshot %s disponible" % info["version"],
+                [("Instalar " + info["version"], self.instalar_hookshot), ("Más tarde", None)],
+                ("Instalada: %s" % actual if actual else "Todavía no está instalado")
+                + "  ·  publicada el %s%s. Después de instalarla se vuelve a armar el juego en segundo plano "
+                "(varias horas, con la consola enchufada)." % (info["fecha"], tam))
+        self.tarea("Buscando la última versión de Hookshot…", hookshot.ultima, listo)
+
+    def instalar_hookshot(self):
+        def listo(v):
+            self.sonido("favorito")
+            self.recargar()
+            if hookshot.armando():
+                msg = ("Ahora se está armando el juego en segundo plano: puede tardar varias horas. Puedes "
+                       "seguir usando la consola, pero Ocarina of Time no se abre hasta que termine. "
+                       "El progreso está en Ajustes → Hookshot.")
+            else:
+                msg = "La versión anterior queda guardada."
+            self.dialogo = Dialogo(self, "Hookshot %s instalado" % v, [("Aceptar", None)], msg)
+        self.tarea("Preparando la instalación de Hookshot…", lambda: hookshot.instalar(self._progreso_tarea), listo)
+
+    def armar_hookshot(self):
+        hookshot.armar()
+        self.recargar()
+        self.menu_hookshot()
+
     # ---- Ryubing (Switch) ----
     def menu_ryubing(self):
         ops = [("Buscar actualización", self.buscar_ryubing)]
@@ -3591,6 +3662,14 @@ class App:
                                "En el teclado: A escribe, B borra, X espacio, + buscar o ir, Y lo cierra")
 
     def lanzar(self, juego, partida=None):
+        if (hookshot.es_juego(juego) and hookshot.armando()
+                and self.datos.ajustes.get("motor_juego", {}).get(juego.clave, "hookshot") == "hookshot"):
+            self.sonido("error")  # sin esto se abriría con Fritchii mientras Hookshot rearma el juego
+            self.dialogo = Dialogo(self, "Hookshot está armando el juego", [("Ver progreso", self.menu_hookshot),
+                                                                            ("Aceptar", None)],
+                                   "Ocarina of Time se podrá abrir cuando termine. Para jugarlo ya con el "
+                                   "emulador, cambia «Abrir con» a Fritchii en sus opciones (+).")
+            return
         self.sonido("iniciar")
         reloj = pygame.time.Clock()
         tam0 = self.P(336)

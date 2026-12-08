@@ -1,5 +1,19 @@
 # Cambios
 
+## 1.36.0 — 2026-12-08
+- **Actualizador de Hookshot** (a pedido), como los de RPCS3 y Fritchii: Ajustes → «Hookshot (Ocarina of
+  Time de Switch 2)» busca la última versión **estable** en GitHub (releases/latest; las 2.3.0-rc no
+  cuentan), baja el AppImage, comprueba su sha256 y lo extrae en `hookshot/versiones/<versión>` (`app` pasa a
+  ser un enlace; se conserva la anterior). Luego vuelve a armar el juego en segundo plano con
+  `--update`, como el botón Update de Hookshot: conserva partidas, `hookshot_options.ini`,
+  `hookshot_env.txt` e idioma, y no necesita el .nup. Antes copia las partidas a
+  `hookshot/partidas-respaldo`.
+- Mientras se arma: Ajustes → Hookshot muestra el tiempo y el último paso del registro
+  (`hookshot/armado.log`); Ocarina of Time no se abre con Hookshot (avisa; en + se puede elegir Fritchii) y
+  la consola no se suspende ni entra en reposo por inactividad.
+- Si el juego no está armado y está el .nup, «Armar el juego» lo arma desde cero (español latino).
+- Por SSH: `arcadia-hookshot` (instalar/actualizar), `arcadia-hookshot estado`, `arcadia-hookshot armar`.
+
 ## 1.35.1 — 2026-11-29
 - **Steam directo: el mando no llegaba al juego** (Skyrim). Causa: en modo escritorio Steam deja sin
   Steam Input a los mandos genéricos (el de la Legion Go S lo es) y a los Xbox, y les aplica una

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Instala o actualiza Hookshot (Ocarina of Time de Switch 2) y vuelve a armar el juego.
+# Uso:  arcadia-hookshot [Hookshot-vX-x86_64.AppImage]  (sin argumento: la última estable de GitHub)
+#       arcadia-hookshot estado | armar
+# También se hace desde la consola: Ajustes → Hookshot. No necesita root.
+set -eu
+if [ "$(id -u)" = 0 ]; then
+    AUTO=$(grep -ho -- '--autologin [^ ]*' /etc/systemd/system/getty@tty1.service.d/*.conf 2>/dev/null | head -1 | cut -d' ' -f2)
+    USUARIO="${ARCADIA_USUARIO:-${AUTO:-player1}}"
+    HOME_U=$(getent passwd "$USUARIO" | cut -d: -f6)
+    ARG=""
+    if [ $# -gt 0 ]; then
+        if [ "$1" = estado ] || [ "$1" = armar ]; then ARG=$1; else ARG=$(readlink -f "$1"); fi
+    fi
+    exec runuser -u "$USUARIO" -- env HOME="$HOME_U" PYTHONPATH=/opt/arcadia python3 -m arcadia.hookshot $ARG
+fi
+exec env PYTHONPATH=/opt/arcadia python3 -m arcadia.hookshot "$@"

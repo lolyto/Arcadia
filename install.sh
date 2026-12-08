@@ -64,7 +64,7 @@ chmod 755 "$DESTINO"/bin/*
 sed "s|@HOME@|$HOME_U|g" "$ORIGEN/data/retroarch-arcadia.cfg" > "$DESTINO/data/retroarch-arcadia.cfg"
 for b in arcadia arcadia-web arcadia-sesion arcadia-nucleos arcadia-migrar-wifi arcadia-switch arcadia-fritchii arcadia-switch-caratulas \
          arcadia-con-wm arcadia-steam arcadia-steam-instalar arcadia-brillo arcadia-navegador arcadia-pantallas \
-         arcadia-ryzenadj-instalar arcadia-steam-juego arcadia-mangoapp-instalar arcadia-rpcs3; do
+         arcadia-ryzenadj-instalar arcadia-steam-juego arcadia-mangoapp-instalar arcadia-rpcs3 arcadia-hookshot; do
     ln -sf "$DESTINO/bin/$b" "/usr/local/bin/$b"
 done
 # Lo que Steam en modo juego (-steamos3) espera de SteamOS («Cambiar a escritorio» vuelve a Arcadia)

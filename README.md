@@ -130,6 +130,9 @@ El usuario de la consola es `player1` (inicia sesión solo en la pantalla).
   pantalla completa (Select + Start vuelve a Arcadia; su menú propio tiene calidad, fps e idioma).
   En + → «Resolución» se elige 720p, 900p, 1080p u Original (menos resolución, más fluidez) y en
   + → «Abrir con» se puede volver a Fritchii. Necesita el `.nup` exacto (actualización v131072).
+  Ajustes → Hookshot busca la última versión **estable** (las «rc» no), la instala y vuelve a armar el
+  juego en segundo plano (varias horas; conserva partidas, opciones e idioma; mientras dura no se
+  suspende sola). Por SSH: `arcadia-hookshot` (`estado`, `armar`).
 
 ### Steam
 - Icono «Steam»: **Steam en modo juego**, como en SteamOS (Steam dentro de gamescope, a pantalla

@@ -21,7 +21,7 @@ import time
 import evdev
 from evdev import ecodes as E
 
-from . import energia, legion, luces, partidas
+from . import energia, hookshot, legion, luces, partidas
 
 MANTENER = 2.0
 MANTENER_GUARDAR = 2.0  # mantener Select solo: guardar la partida en RetroArch
@@ -513,6 +513,10 @@ class Servicio:
     def revisar_inactividad(self, ahora):
         self.leer_ajustes(ahora)
         if self.reposo or not self.reposo_auto:
+            return
+        if ahora - self.t_actividad >= self.reposo_auto and hookshot.armando(
+                os.path.join(self.casa, ".local", "share", "arcadia", "hookshot")):
+            self.t_actividad = ahora  # armando Hookshot (horas): no suspender ni entrar en reposo
             return
         if ahora - self.t_actividad >= self.reposo_auto:
             log("sin uso durante %d min" % (self.reposo_auto // 60))
