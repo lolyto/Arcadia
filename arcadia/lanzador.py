@@ -39,6 +39,11 @@ def lanzar(juego, filtro="auto", resolucion="2", formato="normal", guids=(), pan
                 cmd.insert(0, CON_WM)  # pantalla completa sin bordes
             return _ejecutar(cmd, "hookshot.log")
         return _ejecutar(_cmd_fritchii(juego.ruta, guids, energia), "switch2.log")
+    if juego.sistema.id == "3ds" and juego.ruta.lower().endswith(".cia"):
+        # el núcleo de Citra no arranca paquetes de instalación: falla con "Failed to obtain loader"
+        raise ErrorLanzar("Los juegos .cia de 3DS no se pueden abrir: son paquetes de instalación, como los "
+                          "de la eShop. Conviértelo a .3ds o .cci descifrado (por ejemplo con Batch CIA 3DS "
+                          "Decryptor Redux) y súbelo a roms/3ds.")
     auto = None
     if partida:
         # RetroArch carga <juego>.state.auto al iniciar si savestate_auto_load está activo

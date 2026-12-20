@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.1 — 2026-12-20
+- **3DS: aviso claro para los .cia.** El núcleo de Citra no arranca paquetes de instalación (.cia) y
+  fallaba con «Failed to obtain loader», así que Arcadia mostraba el aviso genérico «¿Falta la BIOS…?».
+  Ahora dice que los .cia no se pueden abrir y que hay que convertirlos a .3ds/.cci descifrado.
+
 ## 1.36.0 — 2026-12-08
 - **Actualizador de Hookshot** (a pedido), como los de RPCS3 y Fritchii: Ajustes → «Hookshot (Ocarina of
   Time de Switch 2)» busca la última versión **estable** en GitHub (releases/latest; las 2.3.0-rc no
