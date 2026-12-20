@@ -139,6 +139,8 @@ def preparar(sistema_id, filtro, resolucion, formato="normal", pantallas_3ds="do
         opciones["citra_layout_option"] = layout
         opciones["citra_swap_screen"] = "Top"  # empezar siempre con la pantalla principal
         opciones["citra_swap_screen_mode"] = "Toggle"
+        # idioma de la consola: los juegos de 3DS eligen su idioma según este (Citra trae English)
+        opciones["citra_language"] = "Spanish"
     if sistema_id == "ps2":
         if equipo_modesto():
             opciones["pcsx2_upscale_multiplier"] = "1x (Native)"

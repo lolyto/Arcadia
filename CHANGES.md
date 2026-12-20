@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.2 — 2026-12-20
+- **3DS en español.** Los juegos de 3DS eligen su idioma según el de la consola, y Citra venía en inglés.
+  Ahora Arcadia pone `citra_language = "Spanish"` en cada lanzamiento: los juegos que traen español
+  (por ejemplo los USA «En,Fr,Es» como Majora's Mask 3D) salen en español.
+
 ## 1.36.1 — 2026-12-20
 - **3DS: aviso claro para los .cia.** El núcleo de Citra no arranca paquetes de instalación (.cia) y
   fallaba con «Failed to obtain loader», así que Arcadia mostraba el aviso genérico «¿Falta la BIOS…?».
